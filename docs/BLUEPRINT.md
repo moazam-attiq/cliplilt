@@ -169,7 +169,7 @@ Each milestone ends with something usable, so the project can stop at any point 
 | # | Build | Done when |
 | --- | --- | --- |
 | 0 | Python server and two Shortcuts | Text moves both ways between iPhone and Mac. **Done 29 Dec 2026.** |
-| 1 | Mac menu bar app in Tauri, replacing the Python server | After a restart, both Shortcuts work without opening Terminal |
+| 1 | Mac menu bar app in Tauri, replacing the Python server | After a restart, both Shortcuts work without opening Terminal. **Done 29 Dec 2026.** |
 | 2 | Windows tray app and computer pairing | Mac and Windows trust each other after one code, and an unpaired device is refused |
 | 3 | Automatic sync between Mac and Windows | Copy on one, paste on the other within 1 second, with no echo loop in 100 rapid copies |
 | 4 | iPhone QR setup, HTTPS and per-device tokens | A fresh iPhone is set up from the QR code alone, and plain HTTP is switched off |

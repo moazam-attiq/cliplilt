@@ -2,7 +2,7 @@
 
 Copy text on one device and paste it on another, across Mac, Windows and iPhone, with no shared Apple Account and no cloud server.
 
-**Status:** early development. A Python prototype proved the idea between an iPhone and a Mac. The Mac menu bar app that replaces it is built and being checked with a real iPhone.
+**Status:** early development. A Mac menu bar app moves text both ways between an iPhone and a Mac. Windows is next.
 
 - [Blueprint](docs/BLUEPRINT.md): design, API, security and milestones
 - [Progress](docs/PROGRESS.md): what is done and what is next

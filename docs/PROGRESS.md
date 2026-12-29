@@ -4,18 +4,18 @@ Updated 29 December 2026.
 
 ## Current milestone
 
-Milestone 1: Mac menu bar app. Built and tested on the Mac. Waiting for the restart check with both Shortcuts.
+Milestone 1 is done. Milestone 2, the Windows tray app and computer pairing, has not started.
 
 ## Done
 
 - Milestone 0: the Python server and two Shortcuts move text both ways between iPhone and Mac (29 December 2026).
 - Repo set up with the blueprint, the prototype and the project rules in `CLAUDE.md`.
-- Milestone 1 code: core server, Mac clipboard adapter and menu bar app. The built app returned the same status codes as the prototype for nine requests. No push to the real clipboard, menu click, login startup or iPhone has been tested yet.
+- Milestone 1: after a restart, both Shortcuts work without opening Terminal (confirmed 29 December 2026, tag `m1`).
+- Milestone 1 code: core server, Mac clipboard adapter and menu bar app. The built app returned the same status codes as the prototype for nine requests.
 
 ## Next
 
-1. Install the app, restart the Mac and check that both Shortcuts work.
-2. Once confirmed, tag `m1` and plan Milestone 2.
+1. Plan Milestone 2 and agree it before building.
 
 ## Decisions
 
