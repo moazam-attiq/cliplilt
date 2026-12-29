@@ -37,6 +37,7 @@ Milestone 4: iPhone QR setup, HTTPS and per-phone tokens. Built and tested on th
 - Copy Send URL and Copy Receive URL left the menu, since the setup page shows the addresses.
 - The setup window is plain HTML. React waits for the history screen.
 - Removing a phone waits for Milestone 5.
+- The certificate page must be opened in Safari. Chrome on the iPhone saved the certificate as a file and offered no install prompt (seen 29 December 2026).
 
 ## Notes
 
