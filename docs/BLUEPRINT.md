@@ -62,8 +62,8 @@ Every device is paired once and gets its own credential, so removing one never a
 
 1. The Mac shows two QR codes in one window. The setup pages exist only while that window is open, for 10 minutes at most.
 2. The first code opens a page over plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the Mac, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
-3. The second code opens a page over HTTPS, which proves the certificate works. It shows this iPhone’s token and links to the Send and Receive Shortcuts. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
-4. [Import questions](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in the Shortcuts ask for the Mac’s address and the token. Downloading the Shortcuts needs internet once.
+3. The second code opens a page over HTTPS, which proves the certificate works. It shows this iPhone’s token and the addresses for the Send and Receive Shortcuts. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
+4. Paste them into the two Shortcuts. From milestone 6, the page has buttons that add ready-made Shortcuts, and an [import question](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in each asks for one copied value. Downloading them needs internet once. The token is never saved in a shared Shortcut, because Apple receives a copy.
 
 The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address no longer breaks them.
 
@@ -109,7 +109,7 @@ The iPhone API keeps the prototype’s request and response shapes. Only the add
 | `POST /push` | 8765, HTTPS | iPhone | Takes `{"text": "…"}`, writes it to the Mac’s clipboard and syncs it to Windows |
 | `GET /pull` | 8765, HTTPS | iPhone | Returns the Mac’s current clipboard as `{"ok": true, "text": "…"}` |
 | `GET /ping` | 8765, HTTPS | iPhone | Checks the connection |
-| `GET /setup/<one-time code>` | 8765, HTTPS | iPhone | Shows the token and Shortcut links while pairing |
+| `GET /setup/<one-time code>` | 8765, HTTPS | iPhone | Shows the token and addresses while pairing |
 | `GET /setup` and `/setup/root.cer` | 8766, HTTP | iPhone | Offers the root certificate while pairing |
 | `/pair` (WebSocket) | 8766, HTTP | Computers | SPAKE2 exchange while pairing |
 | `/peer` (WebSocket) | 8767, mutual TLS | Computers | Live clip exchange |
@@ -172,9 +172,9 @@ Each milestone ends with something usable, so the project can stop at any point 
 | 1 | Mac menu bar app in Tauri, replacing the Python server | After a restart, both Shortcuts work without opening Terminal. **Done 29 Dec 2026.** |
 | 2 | Windows tray app and computer pairing | Mac and Windows trust each other after one code, and an unpaired device is refused |
 | 3 | Automatic sync between Mac and Windows | Copy on one, paste on the other within 1 second, with no echo loop in 100 rapid copies |
-| 4 | iPhone QR setup, HTTPS and per-device tokens | A fresh iPhone is set up from the QR codes alone, and plain HTTP is switched off |
+| 4 | iPhone QR setup, HTTPS and per-device tokens | An iPhone gets its certificate, address and token from the QR codes, both Shortcuts work over HTTPS, and plain HTTP is switched off. **Done 29 Dec 2026.** |
 | 5 | History, pause and unpair screens | Search finds a clip, and an unpaired iPhone gets a 401 |
-| 6 | Release and portfolio page | A stranger can understand it from the README and install it from GitHub Releases |
+| 6 | Release, ready-made Shortcut links and portfolio page | A stranger can understand it from the README, install it from GitHub Releases and add both Shortcuts from the setup page |
 
 Milestone 1 still uses plain HTTP and the URL token, so keep it on trusted Wi-Fi until milestone 4.
 

@@ -4,7 +4,7 @@ Updated 29 December 2026.
 
 ## Current milestone
 
-Milestone 4: iPhone QR setup, HTTPS and per-phone tokens. Built and tested on the Mac. Waiting for the check on a real iPhone.
+Milestone 4 is done. Next in the build order is Milestone 2, the Windows tray app and computer pairing. It has not started.
 
 ## Done
 
@@ -12,13 +12,12 @@ Milestone 4: iPhone QR setup, HTTPS and per-phone tokens. Built and tested on th
 - Repo set up with the blueprint, the prototype and the project rules in `CLAUDE.md`.
 - Milestone 1: after a restart, both Shortcuts work without opening Terminal (confirmed 29 December 2026, tag `m1`).
 - Milestone 1 code: core server, Mac clipboard adapter and menu bar app. The built app returned the same status codes as the prototype for nine requests.
-- Milestone 4 code: certificates, phone tokens, HTTPS server, setup pages and setup window. macOS accepts the certificates. No iPhone has used it yet.
+- Milestone 4: set up and checked on a real iPhone (confirmed 29 December 2026, tag `m4`).
+- Milestone 4 code: certificates, phone tokens, HTTPS server, setup pages and setup window. macOS accepts the certificates.
 
 ## Next
 
-1. Set up the iPhone with the two QR codes and check both Shortcuts.
-2. Add iCloud links for the Shortcuts to the setup page, then tag `m4`.
-3. Return to Milestone 2. A plan for its first half, pairing code only, was drafted but not approved. It suggests counting a pairing try when the exchange starts, authenticating rather than encrypting the swapped details, and splitting the milestone into 2a (pairing) and 2b (apps).
+1. Return to Milestone 2. A plan for its first half, pairing code only, was drafted but not approved. It suggests counting a pairing try when the exchange starts, authenticating rather than encrypting the swapped details, and splitting the milestone into 2a (pairing) and 2b (apps).
 
 ## Decisions
 
@@ -38,6 +37,7 @@ Milestone 4: iPhone QR setup, HTTPS and per-phone tokens. Built and tested on th
 - The setup window is plain HTML. React waits for the history screen.
 - Removing a phone waits for Milestone 5.
 - The certificate page must be opened in Safari. Chrome on the iPhone saved the certificate as a file and offered no install prompt (seen 29 December 2026).
+- Ready-made Shortcut links moved to Milestone 6. Suggested, not yet agreed: Add buttons plus one copied value holding the address and token. Prefilled Shortcuts are not suggested, because signing them for anyone sends Apple a copy with the token.
 
 ## Notes
 
