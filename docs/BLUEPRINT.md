@@ -1,0 +1,211 @@
+# ClipLilt blueprint
+
+29 December 2026
+
+ClipLilt copies text on one device and pastes it on another, across Mac, Windows and iPhone, with no shared Apple Account. It is for personal use and a portfolio, so version 1 stays small: one desktop app for Mac and Windows, plus two iPhone Shortcuts.
+
+## Scope of version 1
+
+| Area | In version 1 | Left out |
+| --- | --- | --- |
+| Content | Plain text up to 1 MB | Images, files, rich text |
+| Mac and Windows | Menu bar or tray app, automatic sync both ways | Linux |
+| iPhone and iPad | Send and Receive Shortcuts on Back Tap or the Action button | Native app |
+| Network | Same Wi-Fi, works without internet | Remote relay, cloud account |
+| Devices | Pair, pause, unpair | Multiple users |
+| History | Last 200 clips, searchable, can be cleared | Syncing old history to a new device |
+
+Two parts of the original idea are cut on purpose. A React Native app cannot read the clipboard in the background either, so it would add a native iOS build for little gain. A NestJS relay only matters away from home Wi-Fi.
+
+## Architecture
+
+There is no central server. Each computer runs the full app, and the iPhone talks to one home computer, which passes clips on to the other.
+
+```mermaid
+flowchart LR
+  subgraph mac["Mac app (home computer)"]
+    macUI["Menu bar<br/>Tauri + React"] <--> macCore["cliplilt-core (Rust)<br/>pairing, sync rules, history<br/>HTTPS server for the iPhone"]
+    macClip["Clipboard<br/>polls for change"] <--> macCore
+  end
+  subgraph win["Windows app"]
+    winCore["cliplilt-core (Rust)<br/>same code as the Mac"] <--> winUI["System tray<br/>Tauri + React"]
+    winCore <--> winClip["Clipboard<br/>change events"]
+  end
+  phone["iPhone Shortcuts<br/>Send: POST /push<br/>Receive: GET /pull"] <-->|HTTPS + device token| macCore
+  macCore <-->|clips over mutual TLS| winCore
+```
+
+All logic lives in the Rust core, so it can be tested without a screen or a real clipboard. The Mac is the home computer because the Shortcuts already point to it. If it is asleep, the iPhone cannot send or receive.
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Desktop shell | Tauri 2 | One codebase for Mac and Windows, with a Rust back end |
+| Interface | React + TypeScript | Already a daily tool |
+| Networking | tokio, axum, rustls | One server handles Shortcuts and computer-to-computer sync |
+| Discovery | mDNS (Bonjour) | Devices are found by name, so a changed IP address breaks nothing |
+| History | SQLite | One local file, no setup |
+
+Toolchain: Rust 1.97 or newer and Tauri 2.13.1, which built and ran on the development Mac on 29 December 2026.
+
+## Pairing and security
+
+Every device is paired once and gets its own credential, so removing one never affects the others.
+
+### Computer to computer
+
+1. Device A shows an 8-digit code that expires after 2 minutes or 3 wrong tries.
+2. You type it on device B. Both sides run SPAKE2, a protocol [designed for this kind of code pairing](https://docs.rs/crate/spake2/latest), so the code never crosses the network.
+3. Over that protected channel they swap certificate fingerprints and save each other as trusted.
+4. Every later connection is mutual TLS and is refused unless the fingerprint matches.
+
+### iPhone
+
+1. The Mac shows a QR code. The Camera app opens a setup page on the Mac that exists only while the code is on screen.
+2. That first page uses plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the Mac, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
+3. The next page opens over HTTPS, which proves the certificate works. It shows this iPhone’s token and links to the Send and Receive Shortcuts.
+4. [Import questions](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in the Shortcuts ask for the Mac’s address and the token. Downloading the Shortcuts needs internet once.
+
+The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address no longer breaks them.
+
+### Rules
+
+- Tokens are random, one per phone, sent in the `Authorization` header. The server stores only a hash.
+- Private keys live in the macOS Keychain and Windows Credential Manager.
+- The root certificate is limited to `.local` names, because a stolen key would otherwise let someone impersonate any site to the iPhone.
+- Clip text never appears in logs.
+
+### Certificate settings
+
+An iPhone Shortcut accepted these settings on 29 December 2026.
+
+- **Keys:** P-256 for both certificates.
+- **Root:** `CA:TRUE, pathlen:0`, with a critical name constraint that permits only `local`.
+- **Server:** the Mac’s `.local` name as the subject alternative name, with `serverAuth` usage.
+
+The tested certificates lasted 30 days. The app will issue server certificates for 1 year and renew them itself, under a root that lasts 10 years.
+
+## Sync rules
+
+The newest copy wins, and a device never overwrites a clipboard with something old.
+
+| Case | Rule |
+| --- | --- |
+| Two copies at nearly the same time | Each clip carries a counter that rises with every copy seen. The higher counter wins, and device ID breaks a tie. |
+| Echo loop | After writing a received clip, the app ignores the clipboard change it caused, matched by SHA-256. |
+| Device was offline | On reconnect, missed clips are not written to the clipboard or fetched. Sync resumes with the next copy. |
+| Password managers on Mac | Clips marked `org.nspasteboard.ConcealedType` are never read, stored or sent. |
+| Password managers on Windows | Clips that opt out through [Microsoft’s clipboard formats](https://learn.microsoft.com/en-in/windows/win32/dataxchg/clipboard-formats) are skipped too. |
+| Sync is paused | Nothing is read, sent or accepted on that device. |
+| Text over 1 MB, or not text | Ignored, with a note in the tray window. |
+
+macOS has no clipboard change event, so the app checks the pasteboard’s change count every 250 ms and reads the text only when it moves. Windows sends an event through `AddClipboardFormatListener`.
+
+## API, data and repo
+
+The iPhone API keeps the prototype’s request and response shapes. Only the address and the place of the token change.
+
+| Endpoint | Port | Used by | Purpose |
+| --- | --- | --- | --- |
+| `POST /push` | 8765, HTTPS | iPhone | Takes `{"text": "…"}`, writes it to the Mac’s clipboard and syncs it to Windows |
+| `GET /pull` | 8765, HTTPS | iPhone | Returns the Mac’s current clipboard as `{"ok": true, "text": "…"}` |
+| `GET /ping` | 8765, HTTPS | iPhone | Checks the connection |
+| `GET /setup/<one-time code>` | 8765, HTTPS | iPhone | Shows the token and Shortcut links while pairing |
+| `GET /setup` | 8766, HTTP | iPhone | Offers the root certificate while pairing |
+| `/pair` (WebSocket) | 8766, HTTP | Computers | SPAKE2 exchange while pairing |
+| `/peer` (WebSocket) | 8767, mutual TLS | Computers | Live clip exchange |
+
+Port 8766 is closed except while a pairing screen is open.
+
+Errors return `{"ok": false, "error": "…"}`:
+
+| Status | Meaning |
+| --- | --- |
+| 400 | Body is not valid JSON, or `text` is missing or empty |
+| 401 | Unknown or removed device |
+| 404 | The clipboard has no text, or is marked as a password |
+| 413 | Text is over 1 MB |
+| 503 | Sync is paused |
+
+Until milestone 4, the iPhone endpoints stay on HTTP with the token in the path, such as `/<token>/push`. A wrong token returns 404 there, as in the prototype.
+
+### Messages between computers
+
+Messages are JSON. A device that speaks another protocol version is refused with a clear error.
+
+```json
+{"type": "hello", "protocol": 1, "device_id": "…", "name": "…", "counter": 41}
+{"type": "clip", "id": "…", "origin": "…", "counter": 42, "sha256": "…", "text": "…", "created_at": "…"}
+```
+
+### Tables
+
+| Table | Columns |
+| --- | --- |
+| `devices` | id, name, kind, cert_fingerprint, token_hash, paused, paired_at, last_seen |
+| `clips` | id, origin_device, counter, sha256, text, created_at |
+| `settings` | key, value: this device’s ID, the highest counter seen, whether sync is paused |
+
+History is stored unencrypted in the user’s app data folder in version 1, so it relies on FileVault or BitLocker.
+
+### Repo layout
+
+```text
+cliplilt/
+  crates/core/        sync rules, pairing, storage, server
+  crates/clipboard/   Mac and Windows clipboard adapters
+  apps/desktop/       Tauri shell and React interface
+  shortcuts/          Send and Receive, with setup notes
+  prototype/          the Python server that proved the idea
+  docs/               protocol notes and diagram
+```
+
+## Milestones
+
+Each milestone ends with something usable, so the project can stop at any point and still work.
+
+| # | Build | Done when |
+| --- | --- | --- |
+| 0 | Python server and two Shortcuts | Text moves both ways between iPhone and Mac. **Done 29 Dec 2026.** |
+| 1 | Mac menu bar app in Tauri, replacing the Python server | After a restart, both Shortcuts work without opening Terminal |
+| 2 | Windows tray app and computer pairing | Mac and Windows trust each other after one code, and an unpaired device is refused |
+| 3 | Automatic sync between Mac and Windows | Copy on one, paste on the other within 1 second, with no echo loop in 100 rapid copies |
+| 4 | iPhone QR setup, HTTPS and per-device tokens | A fresh iPhone is set up from the QR code alone, and plain HTTP is switched off |
+| 5 | History, pause and unpair screens | Search finds a clip, and an unpaired iPhone gets a 401 |
+| 6 | Release and portfolio page | A stranger can understand it from the README and install it from GitHub Releases |
+
+Milestone 1 still uses plain HTTP and the URL token, so keep it on trusted Wi-Fi until milestone 4.
+
+### Milestone 1 in detail
+
+- **Server:** the same three endpoints, port and token file (`~/.cliplilt_token`) as the prototype, so both Shortcuts work unchanged.
+- **Menu:** running status, Pause, Copy Send URL, Copy Receive URL, Start at Login, Quit.
+- **Startup:** opens at login with no Dock icon and no window.
+- **Clear failure:** if port 8765 is taken, the menu says so.
+- **Not included:** Windows, pairing, encryption, history and the React window.
+
+### Testing
+
+The core is tested with a fake clipboard, so sync rules, limits and errors run on any machine. Real clipboards, Shortcuts, login startup and pairing are checked by hand at the end of each milestone. GitHub Actions runs formatting, lint and tests on Mac and Windows.
+
+## Risks to test early
+
+The first two could have changed the design. Both passed on 29 December 2026, so the plan stands.
+
+| Risk | Quick test | If it fails |
+| --- | --- | --- |
+| Shortcuts may reject the private certificate or a `.local` address | Serve `/ping` over HTTPS with a test root certificate and call it from a Shortcut. Passed 29 Dec 2026. | Keep HTTP with tokens on trusted Wi-Fi, and say so in the README |
+| The macOS 12 Mac may struggle to build Tauri. Apps support [macOS 10.13 and later](https://v2.tauri.app/fr/distribute/macos-application-bundle/), but build tools move faster | Build an empty tray app on it. Passed 29 Dec 2026. | Build Mac releases in GitHub Actions |
+| Newer macOS versions may ask before an app reads the clipboard. This was [announced in 2025 but reported off by default in macOS 26](https://mjtsai.com/blog/2025/05/12/pasteboard-privacy-preview-in-macos-15-4) | Try it on a Mac with the newest macOS | Add a setup step that asks the user to allow access |
+| The `spake2` library [has had no independent audit](https://docs.rs/crate/spake2/latest) | None needed for personal use | State it plainly in the README |
+| Office or guest Wi-Fi may block devices from seeing each other | Run the prototype on that network | Allow a typed address, or use a phone hotspot |
+| Unsigned builds trigger warnings on Mac and Windows | Install a build on a clean machine | Explain it in the README, since signing costs money |
+
+## Portfolio presentation
+
+The strongest story is the engineering: a peer-to-peer protocol with its own pairing, encryption and conflict rules, built around a real iOS limit.
+
+- [ ] A 30-second video: copy on the iPhone, paste on Windows, copy on the Mac, paste on the iPhone
+- [ ] README with the diagram, a threat model and known limits
+- [ ] Tests for the sync rules, including echo loops and simultaneous copies
+- [ ] GitHub Actions that build and test on Mac and Windows
+- [ ] A short write-up on why the iPhone uses Shortcuts instead of an app

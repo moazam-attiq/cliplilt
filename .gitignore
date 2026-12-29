@@ -1,0 +1,16 @@
+# Build output
+/target/
+/apps/desktop/src-tauri/gen/
+node_modules/
+__pycache__/
+
+# Secrets and runtime data (these belong outside the repo)
+.cliplilt_token
+.env
+*.pem
+*.key
+*.p12
+*.sqlite*
+
+# System
+.DS_Store
