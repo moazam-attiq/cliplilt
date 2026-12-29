@@ -60,9 +60,9 @@ Every device is paired once and gets its own credential, so removing one never a
 
 ### iPhone
 
-1. The Mac shows a QR code. The Camera app opens a setup page on the Mac that exists only while the code is on screen.
-2. That first page uses plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the Mac, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
-3. The next page opens over HTTPS, which proves the certificate works. It shows this iPhone’s token and links to the Send and Receive Shortcuts.
+1. The Mac shows two QR codes in one window. The setup pages exist only while that window is open, for 10 minutes at most.
+2. The first code opens a page over plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the Mac, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
+3. The second code opens a page over HTTPS, which proves the certificate works. It shows this iPhone’s token and links to the Send and Receive Shortcuts. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
 4. [Import questions](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in the Shortcuts ask for the Mac’s address and the token. Downloading the Shortcuts needs internet once.
 
 The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address no longer breaks them.
@@ -70,7 +70,7 @@ The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address 
 ### Rules
 
 - Tokens are random, one per phone, sent in the `Authorization` header. The server stores only a hash.
-- Private keys live in the macOS Keychain and Windows Credential Manager.
+- Private keys that are kept live in the macOS Keychain and Windows Credential Manager. The server’s key exists only in memory.
 - The root certificate is limited to `.local` names, because a stolen key would otherwise let someone impersonate any site to the iPhone.
 - Clip text never appears in logs.
 
@@ -82,7 +82,7 @@ An iPhone Shortcut accepted these settings on 29 December 2026.
 - **Root:** `CA:TRUE, pathlen:0`, with a critical name constraint that permits only `local`.
 - **Server:** the Mac’s `.local` name as the subject alternative name, with `serverAuth` usage.
 
-The tested certificates lasted 30 days. The app will issue server certificates for 1 year and renew them itself, under a root that lasts 10 years.
+The tested certificates lasted 30 days. The app issues itself a new 1-year server certificate each time it starts, under a root that lasts 10 years.
 
 ## Sync rules
 
@@ -110,7 +110,7 @@ The iPhone API keeps the prototype’s request and response shapes. Only the add
 | `GET /pull` | 8765, HTTPS | iPhone | Returns the Mac’s current clipboard as `{"ok": true, "text": "…"}` |
 | `GET /ping` | 8765, HTTPS | iPhone | Checks the connection |
 | `GET /setup/<one-time code>` | 8765, HTTPS | iPhone | Shows the token and Shortcut links while pairing |
-| `GET /setup` | 8766, HTTP | iPhone | Offers the root certificate while pairing |
+| `GET /setup` and `/setup/root.cer` | 8766, HTTP | iPhone | Offers the root certificate while pairing |
 | `/pair` (WebSocket) | 8766, HTTP | Computers | SPAKE2 exchange while pairing |
 | `/peer` (WebSocket) | 8767, mutual TLS | Computers | Live clip exchange |
 
@@ -129,7 +129,7 @@ Errors return `{"ok": false, "error": "…"}`:
 | 500 | The system refused a clipboard read or write |
 | 503 | Sync is paused. `/ping` still answers 200 |
 
-Until milestone 4, the iPhone endpoints stay on HTTP with the token in the path, such as `/<token>/push`. A wrong token returns 404 there, as in the prototype.
+Before milestone 4, the iPhone endpoints used HTTP with the token in the path, such as `/<token>/push`. That address no longer works.
 
 ### Messages between computers
 
@@ -157,14 +157,14 @@ cliplilt/
   crates/core/        sync rules, pairing, storage, server
   crates/clipboard/   Mac and Windows clipboard adapters
   apps/desktop/       Tauri shell and React interface
-  shortcuts/          Send and Receive, with setup notes
+  shortcuts/          how to build Send and Receive
   prototype/          the Python server that proved the idea
   docs/               protocol notes and diagram
 ```
 
 ## Milestones
 
-Each milestone ends with something usable, so the project can stop at any point and still work.
+Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 3, 5, 6, because milestone 4 replaces plain HTTP.
 
 | # | Build | Done when |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ Each milestone ends with something usable, so the project can stop at any point 
 | 1 | Mac menu bar app in Tauri, replacing the Python server | After a restart, both Shortcuts work without opening Terminal. **Done 29 Dec 2026.** |
 | 2 | Windows tray app and computer pairing | Mac and Windows trust each other after one code, and an unpaired device is refused |
 | 3 | Automatic sync between Mac and Windows | Copy on one, paste on the other within 1 second, with no echo loop in 100 rapid copies |
-| 4 | iPhone QR setup, HTTPS and per-device tokens | A fresh iPhone is set up from the QR code alone, and plain HTTP is switched off |
+| 4 | iPhone QR setup, HTTPS and per-device tokens | A fresh iPhone is set up from the QR codes alone, and plain HTTP is switched off |
 | 5 | History, pause and unpair screens | Search finds a clip, and an unpaired iPhone gets a 401 |
 | 6 | Release and portfolio page | A stranger can understand it from the README and install it from GitHub Releases |
 

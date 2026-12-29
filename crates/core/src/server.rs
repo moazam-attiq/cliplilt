@@ -1,35 +1,53 @@
 use std::io;
 use std::net::TcpListener;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{Request, State};
-use axum::http::{Method, StatusCode, header};
+use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::Response;
+use axum::routing::get;
+use axum_server::tls_rustls::RustlsConfig;
 use serde_json::{Value, json};
-use subtle::ConstantTimeEq;
 
-use crate::{Clipboard, ClipboardError};
+use crate::setup::{Setup, token_page};
+use crate::{Clipboard, ClipboardError, Devices, Root};
 
 /// Limit for a pushed request body and for pulled text.
 pub const MAX_BYTES: usize = 1_000_000;
 
 type Reply = (StatusCode, Value);
 
-/// The HTTP server the iPhone Shortcuts talk to.
+/// The HTTPS server the iPhone Shortcuts talk to.
 #[derive(Clone)]
 pub struct Server {
-    token: Arc<str>,
+    host: Arc<str>,
+    /// `https://<host>:<port>`, as the iPhone sees it.
+    pub(crate) address: Arc<str>,
+    pub(crate) root: Arc<Root>,
+    pub(crate) devices: Arc<Devices>,
+    pub(crate) setup: Arc<Mutex<Option<Setup>>>,
     clipboard: Arc<dyn Clipboard>,
     paused: Arc<AtomicBool>,
 }
 
 impl Server {
-    pub fn new(token: &str, clipboard: Arc<dyn Clipboard>) -> Self {
+    /// `host` is this computer's `.local` name.
+    pub fn new(
+        host: &str,
+        port: u16,
+        root: Root,
+        devices: Devices,
+        clipboard: Arc<dyn Clipboard>,
+    ) -> Self {
         Self {
-            token: token.into(),
+            host: host.into(),
+            address: format!("https://{host}:{port}").into(),
+            root: root.into(),
+            devices: devices.into(),
+            setup: Arc::default(),
             clipboard,
             paused: Arc::default(),
         }
@@ -39,25 +57,41 @@ impl Server {
         self.paused.store(paused, Ordering::Relaxed);
     }
 
-    /// Serves until the process ends. Must be called inside a tokio runtime.
-    pub async fn serve(self, listener: TcpListener) -> io::Result<()> {
-        listener.set_nonblocking(true)?;
-        let listener = tokio::net::TcpListener::from_std(listener)?;
-        axum::serve(listener, Router::new().fallback(handle).with_state(self)).await
+    /// Serves until the process ends, with a certificate made for this run.
+    pub fn serve(
+        &self,
+        listener: TcpListener,
+    ) -> io::Result<impl Future<Output = io::Result<()>> + Send + use<>> {
+        let config = self
+            .root
+            .server_config(&self.host)
+            .map_err(|e| io::Error::other(e.to_string()))?;
+        let routes = Router::new()
+            .route("/setup/{code}", get(token_page))
+            .fallback(handle)
+            .with_state(self.clone());
+        Ok(async move {
+            let config = RustlsConfig::from_config(Arc::new(config));
+            axum_server::from_tcp_rustls(listener, config)?
+                .http1_only()
+                .serve(routes.into_make_service())
+                .await
+        })
     }
 
     async fn reply(&self, request: Request) -> Reply {
-        let path = request.uri().path().trim_matches('/').to_string();
-        let action = match path.split_once('/') {
-            Some((token, action))
-                if !action.contains('/')
-                    && bool::from(token.as_bytes().ct_eq(self.token.as_bytes())) =>
-            {
-                action
+        match self.devices.knows(token(request.headers())) {
+            Ok(true) => {}
+            Ok(false) => return error(StatusCode::UNAUTHORIZED, "unknown or removed device"),
+            Err(_) => {
+                return error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "could not read the device list",
+                );
             }
-            _ => return error(StatusCode::NOT_FOUND, "wrong token or path"),
-        };
-        match (request.method(), action) {
+        }
+        let path = request.uri().path().to_string();
+        match (request.method(), path.trim_matches('/')) {
             (&Method::GET, "ping") => (StatusCode::OK, json!({"ok": true})),
             (&Method::GET, "pull") => self.pull().await,
             (&Method::POST, "push") => self.push(request).await,
@@ -141,8 +175,22 @@ impl Server {
     }
 }
 
+/// The token from `Authorization: Bearer <token>`. The word `Bearer` is optional,
+/// so the token can be pasted straight into a Shortcut's header field.
+fn token(headers: &HeaderMap) -> &str {
+    let value = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .trim();
+    value.strip_prefix("Bearer ").unwrap_or(value).trim()
+}
+
 async fn handle(State(server): State<Server>, request: Request) -> Response {
-    let (status, body) = server.reply(request).await;
+    respond(server.reply(request).await)
+}
+
+pub(crate) fn respond((status, body): Reply) -> Response {
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
@@ -151,6 +199,6 @@ async fn handle(State(server): State<Server>, request: Request) -> Response {
         .expect("status and headers are valid")
 }
 
-fn error(status: StatusCode, message: &str) -> Reply {
+pub(crate) fn error(status: StatusCode, message: &str) -> Reply {
     (status, json!({"ok": false, "error": message}))
 }

@@ -1,10 +1,13 @@
 //! ClipLilt's logic, kept free of any screen or real clipboard so it can be tested anywhere.
 
+mod certs;
+mod devices;
 mod server;
-mod token;
+mod setup;
 
+pub use certs::Root;
+pub use devices::Devices;
 pub use server::{MAX_BYTES, Server};
-pub use token::load_or_create_token;
 
 /// The system clipboard, or a fake one in tests.
 pub trait Clipboard: Send + Sync + 'static {
@@ -16,3 +19,10 @@ pub trait Clipboard: Send + Sync + 'static {
 /// The system refused a clipboard read or write.
 #[derive(Debug)]
 pub struct ClipboardError;
+
+/// 192 random bits as text, for tokens and one-time codes.
+fn random_secret() -> std::io::Result<String> {
+    let mut bytes = [0u8; 24];
+    getrandom::fill(&mut bytes).map_err(std::io::Error::other)?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}

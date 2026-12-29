@@ -15,9 +15,9 @@ You need Rust 1.97 or newer, Node.js and Apple's Command Line Tools.
 cd apps/desktop/src-tauri && npx @tauri-apps/cli@2.13.1 build --bundles app
 ```
 
-The app is written to `target/release/bundle/macos/ClipLilt.app`. Move it to Applications and open it. Its menu bar icon has the Send and Receive URLs for two iPhone Shortcuts.
+The app is written to `target/release/bundle/macos/ClipLilt.app`. Move it to Applications and open it. Then choose **Set Up iPhone…** from its menu bar icon, scan the two QR codes and build the [two Shortcuts](shortcuts/README.md).
 
-Both URLs contain a secret token, so do not share them. Traffic is plain HTTP for now, so use it only on Wi-Fi you trust.
+Traffic is HTTPS, using a certificate your Mac creates and your iPhone trusts. That certificate can only vouch for `.local` names. Each iPhone has its own token, which gives access to your clipboard, so do not share it.
 
 ## Run the checks
 
@@ -27,4 +27,6 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-The original Python server is in [prototype](prototype/cliplilt_server.py). It uses the same port, so run only one of them.
+Debug builds use ports 18765 and 18766 and their own data, so they can run next to the installed app.
+
+The original Python server is in [prototype](prototype/cliplilt_server.py). It uses plain HTTP and the old addresses, so it no longer works with the current Shortcuts.

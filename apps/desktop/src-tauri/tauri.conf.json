@@ -2,7 +2,11 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ClipLilt",
   "identifier": "io.github.moazam-attiq.cliplilt",
-  "app": { "windows": [] },
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "windows": [],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'" }
+  },
   "bundle": {
     "active": true,
     "targets": ["app"],
