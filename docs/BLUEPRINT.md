@@ -123,8 +123,11 @@ Errors return `{"ok": false, "error": "…"}`:
 | 400 | Body is not valid JSON, or `text` is missing or empty |
 | 401 | Unknown or removed device |
 | 404 | The clipboard has no text, or is marked as a password |
-| 413 | Text is over 1 MB |
-| 503 | Sync is paused |
+| 405 | Method is not GET or POST |
+| 411 | `Content-Length` is missing on a push |
+| 413 | Text is over 1 MB. For a push, the limit covers the whole request body |
+| 500 | The system refused a clipboard read or write |
+| 503 | Sync is paused. `/ping` still answers 200 |
 
 Until milestone 4, the iPhone endpoints stay on HTTP with the token in the path, such as `/<token>/push`. A wrong token returns 404 there, as in the prototype.
 
@@ -178,8 +181,8 @@ Milestone 1 still uses plain HTTP and the URL token, so keep it on trusted Wi-Fi
 ### Milestone 1 in detail
 
 - **Server:** the same three endpoints, port and token file (`~/.cliplilt_token`) as the prototype, so both Shortcuts work unchanged.
-- **Menu:** running status, Pause, Copy Send URL, Copy Receive URL, Start at Login, Quit.
-- **Startup:** opens at login with no Dock icon and no window.
+- **Menu:** running status, Pause, Copy Send URL, Copy Receive URL, Start at Login, Quit. Pause resets when the app restarts. Copied URLs use the Mac’s `.local` name.
+- **Startup:** opens at login once Start at Login is ticked, with no Dock icon and no window.
 - **Clear failure:** if port 8765 is taken, the menu says so.
 - **Not included:** Windows, pairing, encryption, history and the React window.
 
@@ -194,7 +197,7 @@ The first two could have changed the design. Both passed on 29 December 2026, so
 | Risk | Quick test | If it fails |
 | --- | --- | --- |
 | Shortcuts may reject the private certificate or a `.local` address | Serve `/ping` over HTTPS with a test root certificate and call it from a Shortcut. Passed 29 Dec 2026. | Keep HTTP with tokens on trusted Wi-Fi, and say so in the README |
-| The macOS 12 Mac may struggle to build Tauri. Apps support [macOS 10.13 and later](https://v2.tauri.app/fr/distribute/macos-application-bundle/), but build tools move faster | Build an empty tray app on it. Passed 29 Dec 2026. | Build Mac releases in GitHub Actions |
+| The macOS 13 Mac may struggle to build Tauri. Apps support [macOS 10.13 and later](https://v2.tauri.app/fr/distribute/macos-application-bundle/), but build tools move faster | Build an empty tray app on it. Passed 29 Dec 2026. | Build Mac releases in GitHub Actions |
 | Newer macOS versions may ask before an app reads the clipboard. This was [announced in 2025 but reported off by default in macOS 26](https://mjtsai.com/blog/2025/05/12/pasteboard-privacy-preview-in-macos-15-4) | Try it on a Mac with the newest macOS | Add a setup step that asks the user to allow access |
 | The `spake2` library [has had no independent audit](https://docs.rs/crate/spake2/latest) | None needed for personal use | State it plainly in the README |
 | Office or guest Wi-Fi may block devices from seeing each other | Run the prototype on that network | Allow a typed address, or use a phone hotspot |
