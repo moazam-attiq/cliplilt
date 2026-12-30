@@ -4,7 +4,7 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Windows app and pairing screens, is built. The Mac side is tested against a simulated PC. GitHub Actions passes on Mac and Windows and builds the Windows installer. The app has not been opened on a real PC yet.
+Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Windows app and pairing screens, is built. The Mac side is tested against a simulated PC. GitHub Actions passes on Mac and Windows and builds the Windows installer. The new Mac app is installed and the iPhone still works with it (confirmed 30 December 2026). The Windows app has not been opened on a real PC yet, so `m2` is not tagged. That check is on hold until a PC is available.
 
 ## Done
 
@@ -18,10 +18,9 @@ Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Wind
 
 ## Next
 
-1. Install the Windows build from the first Actions run on the PC.
-2. Install the new Mac build, after backing up `cliplilt.sqlite`. It upgrades the device table and should keep the paired iPhone.
-3. Check on real computers: pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
-4. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
+1. Agree on work that needs only the Mac and iPhone while the PC check is on hold.
+2. When a PC is available, install the Windows build from GitHub Actions. Pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
+3. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
 
 ## Decisions
 
@@ -31,7 +30,6 @@ Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Wind
 - `/push` limits the whole request body to 1,000,000 bytes, like the prototype. `/pull` returns 413 above that size.
 - Start at Login is off until ticked. The app ID is `io.github.moazam-attiq.cliplilt`.
 - New tokens are 48 hex characters, which avoids a base64 dependency. Existing tokens are kept.
-- GitHub Actions waits until the first push.
 - Build order is 1, 4, 2, 3, 5, 6. Milestone numbers and tags stay the same.
 - Setup uses two QR codes, so the one-time code never crosses the network over plain HTTP.
 - `~/.cliplilt_token` is no longer used. Tokens are per phone and only their hash is stored, in `cliplilt.sqlite` in the app data folder. The root key is in the Keychain.
