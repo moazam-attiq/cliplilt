@@ -194,7 +194,7 @@ Milestone 1 still uses plain HTTP and the URL token, so keep it on trusted Wi-Fi
 
 ### Testing
 
-The core is tested with a fake clipboard, so sync rules, limits and errors run on any machine. Real clipboards, Shortcuts, login startup and pairing are checked by hand at the end of each milestone. GitHub Actions runs formatting, lint and tests on Mac and Windows.
+The core is tested with a fake clipboard, so sync rules, limits and errors run on any machine. Real clipboards, Shortcuts, login startup and pairing are checked by hand at the end of each milestone. GitHub Actions runs formatting, lint and tests on Mac and Windows. A version tag also builds both downloads and puts them in a draft release, which is published by hand.
 
 ## Risks to test early
 

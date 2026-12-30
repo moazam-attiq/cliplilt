@@ -26,7 +26,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-      # The Mac app is built on the Mac. The Windows installer is built here.
+      # The Mac disk image is only built for releases.
       - name: Build the Windows installer
         if: runner.os == 'Windows'
         working-directory: apps/desktop/src-tauri
