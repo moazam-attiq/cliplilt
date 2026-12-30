@@ -4,7 +4,7 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Windows app and pairing screens, is built. The Mac side is tested against a simulated PC. Nothing has been compiled or run on Windows yet, because that needs the first push to GitHub.
+Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Windows app and pairing screens, is built. The Mac side is tested against a simulated PC. GitHub Actions passes on Mac and Windows and builds the Windows installer. The app has not been opened on a real PC yet.
 
 ## Done
 
@@ -18,11 +18,10 @@ Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Wind
 
 ## Next
 
-1. Sign in to GitHub as `moazam-attiq` on the Mac, then push after the user agrees. The saved login was refused on 30 December 2026.
-2. Fix whatever GitHub Actions finds on Windows, then install its build on the PC.
-3. Install the new Mac build, after backing up `cliplilt.sqlite`. It upgrades the device table and should keep the paired iPhone.
-4. Check on real computers: pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
-5. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
+1. Install the Windows build from the first Actions run on the PC.
+2. Install the new Mac build, after backing up `cliplilt.sqlite`. It upgrades the device table and should keep the paired iPhone.
+3. Check on real computers: pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
+4. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
 
 ## Decisions
 
