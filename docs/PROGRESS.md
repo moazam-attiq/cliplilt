@@ -4,7 +4,7 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-Milestone 3: automatic sync between computers. It works between a real Mac and a real Windows PC, with each copy arriving within a second (confirmed 30 December 2026). One part of its check is left: 100 rapid copies between the two real computers with no echo. That has only passed against a simulated PC, so `m3` is not tagged.
+None in progress. Milestones 0 to 5 are done. Milestone 6, the release, is next and waits for a go-ahead.
 
 ## Done
 
@@ -19,13 +19,13 @@ Milestone 3: automatic sync between computers. It works between a real Mac and a
 - Milestone 5 on the Mac: history, search, copy, clear, pause and removing an iPhone all checked on a real Mac and iPhone (confirmed 30 December 2026, tag `m5`).
 - Both Shortcuts show the Mac's error messages (checked on a real iPhone with Pause, 30 December 2026). A removed iPhone had been refused silently.
 - Milestone 2: a real Mac and Windows PC pair with one code, reconnect after a restart, and stop syncing once one is removed (confirmed 30 December 2026, tag `m2`).
+- Milestone 3: copies arrive within a second between a real Mac and Windows PC, and 100 rapid copies on the Mac left both on the last one, with no echo (confirmed 30 December 2026, tag `m3`).
 - Milestone 3 code: sync rules in `sync.rs`, lasting connections, the Windows clipboard, and history and Pause on Windows.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-1. Make 100 rapid copies on the Mac with the PC connected. Both should end on the last one. Then tag `m3`.
-2. Plan Milestone 6, the release.
+1. Plan Milestone 6, the release, and wait for an OK.
 
 ## Decisions
 
