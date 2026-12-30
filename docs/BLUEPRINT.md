@@ -29,7 +29,7 @@ flowchart LR
   end
   subgraph win["Windows app"]
     winCore["cliplilt-core (Rust)<br/>same code as the Mac"] <--> winUI["System tray<br/>Tauri + HTML"]
-    winCore <--> winClip["Clipboard<br/>change events"]
+    winCore <--> winClip["Clipboard<br/>polls for change"]
   end
   phone["iPhone Shortcuts<br/>Send: POST /push<br/>Receive: GET /pull"] <-->|HTTPS + device token| macCore
   macCore <-->|clips over mutual TLS| winCore
@@ -214,7 +214,7 @@ The first two could have changed the design. Both passed on 29 December 2026, so
 The strongest story is the engineering: a peer-to-peer protocol with its own pairing, encryption and conflict rules, built around a real iOS limit.
 
 - [ ] A 30-second video: copy on the iPhone, paste on Windows, copy on the Mac, paste on the iPhone
-- [ ] README with the diagram, a threat model and known limits
-- [ ] Tests for the sync rules, including echo loops and simultaneous copies
-- [ ] GitHub Actions that build and test on Mac and Windows
-- [ ] A short write-up on why the iPhone uses Shortcuts instead of an app
+- [x] README with the diagram, a threat model and known limits
+- [x] Tests for the sync rules, including echo loops and simultaneous copies
+- [x] GitHub Actions that build and test on Mac and Windows
+- [x] A short write-up on why the iPhone uses Shortcuts instead of an app
