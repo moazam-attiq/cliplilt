@@ -6,7 +6,7 @@ Updated 30 December 2026.
 
 Milestone 6: the release. The plan was approved on 30 December 2026: a public repo at the end, the MIT licence, version 0.1.0, one Mac disk image for Intel and Apple Silicon, and draft releases built by GitHub Actions. Milestones 0 to 5 are done.
 
-The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no address or token and ask for the setup value. They have not been tried on an iPhone yet.
+The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no address or token and ask for the setup value. Adding them, sending, receiving and the Pause message all worked on a real iPhone (confirmed 30 December 2026).
 
 ## Done
 
@@ -27,9 +27,8 @@ The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no a
 
 ## Next
 
-1. Add both ready-made Shortcuts on the iPhone and use them.
-2. Make the Mac disk image, the release build, the README and licence, and do the safety check.
-3. Test the draft release, then the user makes the repo public and publishes it.
+1. Add the release build, the README and licence, and do the safety check.
+2. Test the draft release, then the user makes the repo public and publishes it.
 
 ## Decisions
 
@@ -37,6 +36,7 @@ The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no a
 - `/ping` still answers 200 while paused. Pause is remembered after a restart since Milestone 5.
 - Copied URLs use the Mac's `.local` name. Shortcuts that contain an IP address still work until that address changes.
 - `/push` limits the whole request body to 1,000,000 bytes, like the prototype. `/pull` returns 413 above that size.
+- The Mac download is one disk image for Intel and Apple Silicon. It needs macOS 13, the oldest version tested.
 - Start at Login is off until ticked. The app ID is `io.github.moazam-attiq.cliplilt`.
 - New tokens are 48 hex characters, which avoids a base64 dependency. Existing tokens are kept.
 - Build order is 1, 4, 2, 5, 3, 6, changed on 30 December 2026 because Milestone 5 needs no PC. Milestone numbers and tags stay the same.

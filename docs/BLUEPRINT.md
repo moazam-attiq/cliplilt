@@ -47,6 +47,8 @@ All logic lives in the Rust core, so it can be tested without a screen or a real
 
 Toolchain: Rust 1.97 or newer and Tauri 2.13.1, which built and ran on the development Mac on 29 December 2026.
 
+The Mac app needs macOS 13 or newer and comes as one disk image for Intel and Apple Silicon. macOS 15 and newer ask before an app uses the local network, so the app says why it needs it.
+
 ## Pairing and security
 
 Every device is paired once and gets its own credential, so removing one never affects the others.
