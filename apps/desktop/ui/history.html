@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>History and Devices</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line }
+  .about { opacity: .7; font-size: 12px }
+  #clips { margin-top: 10px; max-height: 340px; overflow-y: auto }
+</style>
+
+<section aria-labelledby="history-title">
+  <h1 id="history-title">History</h1>
+  <p id="about"></p>
+  <input id="words" type="search" placeholder="Search" aria-label="Search history" autocomplete="off" autofocus>
+  <ul id="clips"></ul>
+  <button id="clear">Clear History</button>
+  <p id="status" role="status"></p>
+</section>
+
+<section aria-labelledby="devices-title">
+  <h1 id="devices-title">Paired devices</h1>
+  <p>A removed device is refused until you pair it again.</p>
+  <ul id="devices"></ul>
+</section>
+
+<script src="common.js"></script>
+<script>
+  const time = (at) => new Date(`${at.replace(' ', 'T')}Z`)
+    .toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+
+  function lines(text, about) {
+    const both = document.createElement('div')
+    const clip = make('div', text)
+    clip.className = 'clip'
+    clip.dir = 'auto'
+    const small = make('div', about)
+    small.className = 'about'
+    both.append(clip, small)
+    return both
+  }
+
+  // Shows an error instead of failing silently.
+  async function run(done, command, values) {
+    try { await invoke(command, values); get('status').textContent = done } catch (error) { get('status').textContent = error }
+    refresh()
+  }
+
+  async function refresh() {
+    const words = get('words').value
+    const now = await invoke('history', { words })
+    if (words !== get('words').value) return // A newer search is on its way.
+    get('about').textContent = now.paused
+      ? 'ClipLilt is paused, so nothing new is saved.'
+      : 'The last 200 clips, stored unencrypted on this Mac only.'
+    list('clips', now.clips.length ? now.clips : [null], (c) => c
+      ? [lines(c.preview, `${c.source}, ${time(c.at)}`), make('button', 'Copy', () => run('Copied.', 'copy_clip', { id: c.id }))]
+      : [make('span', words ? 'Nothing found' : 'Nothing copied yet')])
+    list('devices', now.devices.length ? now.devices : [null], (d) => d
+      ? [lines(d.name, `Paired ${time(d.at)}`),
+        confirmButton(make('button', 'Remove'), () => run(`Removed ${d.name}.`, 'remove', { id: d.id }))]
+      : [make('span', 'None yet')])
+  }
+
+  confirmButton(get('clear'), () => run('History cleared.', 'clear_history'))
+  get('words').oninput = refresh
+  refresh()
+  setInterval(refresh, 1000)
+</script>
+</html>

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cliplilt_clipboard::MacClipboard;
-use cliplilt_core::{Devices, Root, Server};
+use cliplilt_core::{Devices, History, Root, Server};
 use qrcode::QrCode;
 use qrcode::render::svg;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -25,26 +25,28 @@ pub struct Iphone {
 }
 
 impl Iphone {
-    pub fn start(listener: TcpListener, devices: Arc<Devices>) -> Result<Self, String> {
+    pub fn start(
+        listener: TcpListener,
+        devices: Arc<Devices>,
+        history: Arc<History>,
+    ) -> Result<Self, String> {
         let host = local_host()?;
         let pem = secret("root", || Ok(Root::generate()?.secret_pem().into()))?;
         let root = Root::from_secret_pem(&pem)
             .map_err(|e| format!("The saved certificate is damaged: {e}"))?;
         let fingerprint = root.fingerprint();
-        let server = Server::new(&host, PORT, root, devices, Arc::new(MacClipboard));
+        let server = Server::new(&host, PORT, root, devices, Arc::new(MacClipboard), history);
         let serving = server
             .serve(listener)
             .map_err(|e| format!("Could not start: {e}"))?;
         tauri::async_runtime::spawn(serving);
+        let recorder = server.clone();
+        std::thread::spawn(move || recorder.record_copies("Mac"));
         Ok(Self {
             server,
             host,
             fingerprint,
         })
-    }
-
-    pub fn set_paused(&self, paused: bool) {
-        self.server.set_paused(paused);
     }
 
     /// Shows the two QR codes. Setup stays open for as long as the window does.

@@ -4,12 +4,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(target_os = "macos")]
+mod history;
+#[cfg(target_os = "macos")]
 mod iphone;
 mod pairing;
 
 use std::error::Error;
 use std::io;
 use std::net::TcpListener;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use cliplilt_core::Devices;
@@ -28,6 +31,8 @@ const PEER_PORT: u16 = if DEV { 18767 } else { 8767 };
 /// What the menu controls once everything has started.
 struct Running {
     #[cfg(target_os = "macos")]
+    devices: Arc<Devices>,
+    #[cfg(target_os = "macos")]
     iphone: iphone::Iphone,
 }
 
@@ -40,6 +45,12 @@ fn main() {
             pairing::pair_with,
             pairing::check,
             pairing::remove,
+            #[cfg(target_os = "macos")]
+            history::history,
+            #[cfg(target_os = "macos")]
+            history::copy_clip,
+            #[cfg(target_os = "macos")]
+            history::clear_history,
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]
@@ -62,7 +73,16 @@ fn main() {
 fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     let started = start(app);
     let running = started.is_ok();
-    let status_text = started.as_ref().err().map_or(RUNNING, |message| message);
+    #[cfg(target_os = "macos")]
+    let paused = started
+        .as_ref()
+        .is_ok_and(|r| r.devices.paused().unwrap_or(true));
+    #[cfg(not(target_os = "macos"))]
+    let paused = false;
+    let status_text = match &started {
+        Ok(_) => running_text(paused),
+        Err(message) => message,
+    };
 
     let item =
         |id: &str, text: &str, enabled| MenuItem::with_id(app, id, text, enabled, None::<&str>);
@@ -76,10 +96,12 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     let menu = Menu::new(app)?;
     menu.append(&status)?;
     #[cfg(target_os = "macos")]
-    let pause = check("pause", "Pause", running, false)?;
+    let pause = check("pause", "Pause", running, paused)?;
     #[cfg(target_os = "macos")]
     menu.append(&pause)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    #[cfg(target_os = "macos")]
+    menu.append(&item("history", "History and Devices…", running)?)?;
     #[cfg(target_os = "macos")]
     menu.append(&item("iphone", "Set Up iPhone…", running)?)?;
     menu.append(&item("pair", "Pair a Computer…", running)?)?;
@@ -103,10 +125,21 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
             #[cfg(target_os = "macos")]
             ("iphone", Ok(running)) => running.iphone.open_setup(app),
             #[cfg(target_os = "macos")]
-            ("pause", Ok(running)) => pause.is_checked().map_err(|e| e.to_string()).map(|on| {
-                running.iphone.set_paused(on);
-                let _ = status.set_text(if on { "ClipLilt is paused" } else { RUNNING });
-            }),
+            ("history", Ok(_)) => history::open(app),
+            #[cfg(target_os = "macos")]
+            ("pause", Ok(running)) => {
+                let on = pause.is_checked().unwrap_or(true);
+                match running.devices.set_paused(on) {
+                    Ok(()) => {
+                        let _ = status.set_text(running_text(on));
+                        Ok(())
+                    }
+                    Err(e) => {
+                        let _ = pause.set_checked(!on);
+                        Err(format!("Could not change Pause: {e}"))
+                    }
+                }
+            }
             _ => Ok(()),
         };
         if let Err(message) = result {
@@ -117,7 +150,13 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-const RUNNING: &str = "ClipLilt is running";
+fn running_text(paused: bool) -> &'static str {
+    if paused {
+        "ClipLilt is paused"
+    } else {
+        "ClipLilt is running"
+    }
+}
 
 /// Starts everything, or returns a message for the menu.
 fn start(app: &App) -> Result<Running, String> {
@@ -127,12 +166,23 @@ fn start(app: &App) -> Result<Running, String> {
     #[cfg(target_os = "macos")]
     let phones = listen(iphone::PORT, advice)?;
 
-    let devices = open_devices(app).map_err(|e| format!("Problem with the device list: {e}"))?;
+    let database = database(app).map_err(|e| format!("Cannot use the app data folder: {e}"))?;
+    let devices = Devices::open(&database).map_err(|e| format!("Problem with the devices: {e}"))?;
     let devices = Arc::new(devices);
     pairing::start(app, peers, devices.clone())?;
+    #[cfg(target_os = "macos")]
+    let history = {
+        let history = cliplilt_core::History::open(&database);
+        let history = Arc::new(history.map_err(|e| format!("Problem with the history: {e}"))?);
+        app.manage(history.clone());
+        app.manage(devices.clone());
+        history
+    };
     Ok(Running {
         #[cfg(target_os = "macos")]
-        iphone: iphone::Iphone::start(phones, devices)?,
+        iphone: iphone::Iphone::start(phones, devices.clone(), history)?,
+        #[cfg(target_os = "macos")]
+        devices,
     })
 }
 
@@ -143,10 +193,10 @@ fn listen(port: u16, advice: &str) -> Result<TcpListener, String> {
     })
 }
 
-fn open_devices(app: &App) -> Result<Devices, Box<dyn Error>> {
+fn database(app: &App) -> Result<PathBuf, Box<dyn Error>> {
     let folder = app.path().app_data_dir()?;
     std::fs::create_dir_all(&folder)?;
-    Ok(Devices::open(&folder.join(DATABASE))?)
+    Ok(folder.join(DATABASE))
 }
 
 /// Loads a secret from Keychain or Credential Manager, creating it the first time.

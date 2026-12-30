@@ -12,7 +12,7 @@ ClipLilt copies text on one device and pastes it on another, across Mac, Windows
 | Mac and Windows | Menu bar or tray app, automatic sync both ways | Linux |
 | iPhone and iPad | Send and Receive Shortcuts on Back Tap or the Action button | Native app |
 | Network | Same Wi-Fi, works without internet | Remote relay, cloud account |
-| Devices | Pair, pause, unpair | Multiple users |
+| Devices | Pair and unpair each device, pause everything | Multiple users |
 | History | Last 200 clips, searchable, can be cleared | Syncing old history to a new device |
 
 Two parts of the original idea are cut on purpose. A React Native app cannot read the clipboard in the background either, so it would add a native iOS build for little gain. A NestJS relay only matters away from home Wi-Fi.
@@ -24,11 +24,11 @@ There is no central server. Each computer runs the full app, and the iPhone talk
 ```mermaid
 flowchart LR
   subgraph mac["Mac app (home computer)"]
-    macUI["Menu bar<br/>Tauri + React"] <--> macCore["cliplilt-core (Rust)<br/>pairing, sync rules, history<br/>HTTPS server for the iPhone"]
+    macUI["Menu bar<br/>Tauri + HTML"] <--> macCore["cliplilt-core (Rust)<br/>pairing, sync rules, history<br/>HTTPS server for the iPhone"]
     macClip["Clipboard<br/>polls for change"] <--> macCore
   end
   subgraph win["Windows app"]
-    winCore["cliplilt-core (Rust)<br/>same code as the Mac"] <--> winUI["System tray<br/>Tauri + React"]
+    winCore["cliplilt-core (Rust)<br/>same code as the Mac"] <--> winUI["System tray<br/>Tauri + HTML"]
     winCore <--> winClip["Clipboard<br/>change events"]
   end
   phone["iPhone Shortcuts<br/>Send: POST /push<br/>Receive: GET /pull"] <-->|HTTPS + device token| macCore
@@ -40,7 +40,7 @@ All logic lives in the Rust core, so it can be tested without a screen or a real
 | Part | Choice | Why |
 | --- | --- | --- |
 | Desktop shell | Tauri 2 | One codebase for Mac and Windows, with a Rust back end |
-| Interface | React + TypeScript | Already a daily tool |
+| Interface | Plain HTML, CSS and JavaScript | A few small windows need no framework or build step |
 | Networking | tokio, axum, rustls | One server handles Shortcuts and computer-to-computer sync |
 | Discovery | mDNS (Bonjour) | Devices are found by name, so a changed IP address breaks nothing |
 | History | SQLite | One local file, no setup |
@@ -95,7 +95,7 @@ The newest copy wins, and a device never overwrites a clipboard with something o
 | Device was offline | On reconnect, missed clips are not written to the clipboard or fetched. Sync resumes with the next copy. |
 | Password managers on Mac | Clips marked `org.nspasteboard.ConcealedType` are never read, stored or sent. |
 | Password managers on Windows | Clips that opt out through [Microsoft’s clipboard formats](https://learn.microsoft.com/en-in/windows/win32/dataxchg/clipboard-formats) are skipped too. |
-| Sync is paused | Nothing is read, sent or accepted on that device. |
+| Sync is paused | Nothing is read, sent or accepted on that device, and history saves nothing. Pause is remembered after a restart. |
 | Text over 1 MB, or not text | Ignored, with a note in the tray window. |
 
 macOS has no clipboard change event, so the app checks the pasteboard’s change count every 250 ms and reads the text only when it moves. Windows sends an event through `AddClipboardFormatListener`.
@@ -144,11 +144,11 @@ Messages are JSON. A device that speaks another protocol version is refused with
 
 | Table | Columns |
 | --- | --- |
-| `devices` | id, name, kind, cert_fingerprint, token_hash, paused, paired_at, last_seen |
-| `clips` | id, origin_device, counter, sha256, text, created_at |
+| `devices` | id, name, kind, cert_fingerprint, token_hash, paired_at |
+| `clips` | id, source, text, copied_at. Repeated text is kept once, as the newest |
 | `settings` | key, value: this device’s ID, the highest counter seen, whether sync is paused |
 
-History is stored unencrypted in the user’s app data folder in version 1, so it relies on FileVault or BitLocker.
+History is stored unencrypted in the user’s app data folder in version 1, so it relies on FileVault or BitLocker. Clearing it also overwrites the text in the file. A password copied from an app that does not mark it as concealed is saved like any other text.
 
 ### Repo layout
 
@@ -156,7 +156,7 @@ History is stored unencrypted in the user’s app data folder in version 1, so i
 cliplilt/
   crates/core/        sync rules, pairing, storage, server
   crates/clipboard/   Mac and Windows clipboard adapters
-  apps/desktop/       Tauri shell and React interface
+  apps/desktop/       Tauri shell and its windows
   shortcuts/          how to build Send and Receive
   prototype/          the Python server that proved the idea
   docs/               protocol notes and diagram
@@ -164,7 +164,7 @@ cliplilt/
 
 ## Milestones
 
-Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 3, 5, 6, because milestone 4 replaces plain HTTP. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b.
+Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 5, 3, 6. Milestone 4 comes early because it replaces plain HTTP, and milestone 5 comes before 3 because it needs no Windows PC. Windows gets history with milestone 3, when it starts reading its clipboard. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b.
 
 | # | Build | Done when |
 | --- | --- | --- |
@@ -181,10 +181,10 @@ Milestone 1 still uses plain HTTP and the URL token, so keep it on trusted Wi-Fi
 ### Milestone 1 in detail
 
 - **Server:** the same three endpoints, port and token file (`~/.cliplilt_token`) as the prototype, so both Shortcuts work unchanged.
-- **Menu:** running status, Pause, Copy Send URL, Copy Receive URL, Start at Login, Quit. Pause resets when the app restarts. Copied URLs use the Mac’s `.local` name.
+- **Menu:** running status, Pause, Copy Send URL, Copy Receive URL, Start at Login, Quit. Pause resets when the app restarts, until milestone 5. Copied URLs use the Mac’s `.local` name.
 - **Startup:** opens at login once Start at Login is ticked, with no Dock icon and no window.
 - **Clear failure:** if port 8765 is taken, the menu says so.
-- **Not included:** Windows, pairing, encryption, history and the React window.
+- **Not included:** Windows, pairing, encryption, history and other windows.
 
 ### Testing
 

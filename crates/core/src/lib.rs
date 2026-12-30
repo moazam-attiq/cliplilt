@@ -3,6 +3,7 @@
 mod certs;
 mod devices;
 mod discovery;
+mod history;
 mod identity;
 mod pairing;
 mod peer;
@@ -11,8 +12,9 @@ mod setup;
 mod wire;
 
 pub use certs::Root;
-pub use devices::{Devices, Peer};
+pub use devices::{Device, Devices, Peer};
 pub use discovery::{Discovery, Found};
+pub use history::{Clip, History};
 pub use identity::{Computer, Identity};
 pub use server::{MAX_BYTES, Server};
 
@@ -21,6 +23,8 @@ pub trait Clipboard: Send + Sync + 'static {
     /// The current text, or `None` if there is no text or it is marked as a password.
     fn read(&self) -> Result<Option<String>, ClipboardError>;
     fn write(&self, text: &str) -> Result<(), ClipboardError>;
+    /// A number that changes with every copy, so nothing is read until one happens.
+    fn version(&self) -> i64;
 }
 
 /// The system refused a clipboard read or write.

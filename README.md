@@ -19,6 +19,12 @@ The app is written to `target/release/bundle/macos/ClipLilt.app`. Move it to App
 
 Traffic is HTTPS, using a certificate your Mac creates and your iPhone trusts. That certificate can only vouch for `.local` names. Each iPhone has its own token, which gives access to your clipboard, so do not share it.
 
+## History and devices
+
+**History and Devices…** shows the last 200 clips copied on the Mac or sent from the iPhone, with search. You can copy a clip again, clear everything, or remove a paired device.
+
+History is stored unencrypted on your Mac. ClipLilt skips copies that password managers mark as hidden, but it saves a password copied from an ordinary app or web page. **Pause** stops saving, sending and receiving until you turn it off.
+
 ## Windows and pairing
 
 GitHub Actions builds the Windows installer on each push to `main`. Download it from the run's **ClipLilt-Windows** artifact. It isn't signed, so Windows warns before running it.

@@ -1,7 +1,7 @@
 use std::io;
 use std::net::TcpListener;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -13,10 +13,13 @@ use axum_server::tls_rustls::RustlsConfig;
 use serde_json::{Value, json};
 
 use crate::setup::{Setup, token_page};
-use crate::{Clipboard, ClipboardError, Devices, Root};
+use crate::{Clipboard, ClipboardError, Devices, History, Root};
 
 /// Limit for a pushed request body and for pulled text.
 pub const MAX_BYTES: usize = 1_000_000;
+
+/// How often to look for a new copy. macOS has no event for it.
+const POLL: Duration = Duration::from_millis(250);
 
 type Reply = (StatusCode, Value);
 
@@ -30,7 +33,10 @@ pub struct Server {
     pub(crate) devices: Arc<Devices>,
     pub(crate) setup: Arc<Mutex<Option<Setup>>>,
     clipboard: Arc<dyn Clipboard>,
-    paused: Arc<AtomicBool>,
+    history: Arc<History>,
+    /// Held while a clip moves between the clipboard and history, so a clip from the
+    /// iPhone is saved as such before `record_copies` notices it.
+    moving: Arc<Mutex<()>>,
 }
 
 impl Server {
@@ -41,6 +47,7 @@ impl Server {
         root: Root,
         devices: Arc<Devices>,
         clipboard: Arc<dyn Clipboard>,
+        history: Arc<History>,
     ) -> Self {
         Self {
             host: host.into(),
@@ -49,12 +56,31 @@ impl Server {
             devices,
             setup: Arc::default(),
             clipboard,
-            paused: Arc::default(),
+            history,
+            moving: Arc::default(),
         }
     }
 
-    pub fn set_paused(&self, paused: bool) {
-        self.paused.store(paused, Ordering::Relaxed);
+    /// Saves everything copied on this computer from now on, unless paused.
+    /// Never returns, so it needs its own thread.
+    pub fn record_copies(&self, source: &str) {
+        let mut seen = self.clipboard.version();
+        loop {
+            std::thread::sleep(POLL);
+            let _moving = self.moving.lock().unwrap_or_else(PoisonError::into_inner);
+            let version = self.clipboard.version();
+            if version == seen {
+                continue;
+            }
+            seen = version;
+            // If the setting cannot be read, assume paused.
+            if !self.devices.paused().unwrap_or(true)
+                && let Ok(Some(text)) = self.clipboard.read()
+            {
+                // Losing one entry is better than stopping.
+                let _ = self.history.add(source, &text);
+            }
+        }
     }
 
     /// Serves until the process ends, with a certificate made for this run.
@@ -93,6 +119,12 @@ impl Server {
         let path = request.uri().path().to_string();
         match (request.method(), path.trim_matches('/')) {
             (&Method::GET, "ping") => (StatusCode::OK, json!({"ok": true})),
+            // If the setting cannot be read, assume paused.
+            (&Method::GET, "pull") | (&Method::POST, "push")
+                if self.devices.paused().unwrap_or(true) =>
+            {
+                error(StatusCode::SERVICE_UNAVAILABLE, "sync is paused")
+            }
             (&Method::GET, "pull") => self.pull().await,
             (&Method::POST, "push") => self.push(request).await,
             (&Method::GET, _) => error(StatusCode::NOT_FOUND, "GET supports ping and pull"),
@@ -102,9 +134,6 @@ impl Server {
     }
 
     async fn pull(&self) -> Reply {
-        if self.paused.load(Ordering::Relaxed) {
-            return error(StatusCode::SERVICE_UNAVAILABLE, "sync is paused");
-        }
         match self.with_clipboard(|clipboard| clipboard.read()).await {
             Err(ClipboardError) => error(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -121,9 +150,6 @@ impl Server {
     }
 
     async fn push(&self, request: Request) -> Reply {
-        if self.paused.load(Ordering::Relaxed) {
-            return error(StatusCode::SERVICE_UNAVAILABLE, "sync is paused");
-        }
         let size = request.headers().get(header::CONTENT_LENGTH);
         let Some(size) = size.and_then(|v| v.to_str().ok()?.parse::<usize>().ok()) else {
             return error(StatusCode::LENGTH_REQUIRED, "Content-Length missing");
@@ -151,8 +177,15 @@ impl Server {
             }
         };
         let chars = text.chars().count();
+        let (history, moving) = (self.history.clone(), self.moving.clone());
         match self
-            .with_clipboard(move |clipboard| clipboard.write(&text))
+            .with_clipboard(move |clipboard| {
+                let _moving = moving.lock().unwrap_or_else(PoisonError::into_inner);
+                clipboard.write(&text)?;
+                // The text did arrive, so a history problem is no reason to fail.
+                let _ = history.add("iPhone", &text);
+                Ok(())
+            })
             .await
         {
             Ok(()) => (StatusCode::OK, json!({"ok": true, "chars": chars})),

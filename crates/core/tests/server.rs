@@ -2,10 +2,11 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cliplilt_core::{Clipboard, ClipboardError, Devices, MAX_BYTES, Root, Server};
+use cliplilt_core::{Clipboard, ClipboardError, Devices, History, MAX_BYTES, Root, Server};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use serde_json::{Value, json};
 
@@ -15,6 +16,7 @@ const MIXED: &str = "Hello 👋🏽 👨‍👩‍👧\nاردو متن، کیا
 #[derive(Default)]
 struct FakeClipboard {
     text: Mutex<Option<String>>,
+    version: AtomicI64,
     broken: bool,
 }
 
@@ -31,13 +33,20 @@ impl Clipboard for FakeClipboard {
             return Err(ClipboardError);
         }
         *self.text.lock().unwrap() = Some(text.into());
+        self.version.fetch_add(1, Ordering::SeqCst);
         Ok(())
+    }
+
+    fn version(&self) -> i64 {
+        self.version.load(Ordering::SeqCst)
     }
 }
 
 struct TestServer {
     addr: SocketAddr,
     clipboard: Arc<FakeClipboard>,
+    devices: Arc<Devices>,
+    history: Arc<History>,
     server: Server,
     tls: Arc<ClientConfig>,
     token: String,
@@ -48,8 +57,16 @@ fn start_with(clipboard: FakeClipboard) -> TestServer {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     let devices = Arc::new(Devices::open(":memory:".as_ref()).unwrap());
+    let history = Arc::new(History::open(":memory:".as_ref()).unwrap());
     let root = Root::generate().unwrap();
-    let server = Server::new(HOST, addr.port(), root, devices, clipboard.clone());
+    let server = Server::new(
+        HOST,
+        addr.port(),
+        root,
+        devices.clone(),
+        clipboard.clone(),
+        history.clone(),
+    );
     run(server.serve(listener).unwrap());
 
     // Pair the way an iPhone does: certificate over HTTP, then token over HTTPS.
@@ -70,6 +87,8 @@ fn start_with(clipboard: FakeClipboard) -> TestServer {
     let mut s = TestServer {
         addr,
         clipboard,
+        devices,
+        history,
         server,
         tls: tls.into(),
         token: String::new(),
@@ -399,12 +418,64 @@ fn clipboard_failure_is_500() {
 fn paused_sync_is_503_until_resumed() {
     let s = start();
     s.set("before");
-    s.server.set_paused(true);
+    s.devices.set_paused(true).unwrap();
     assert_eq!(s.get("pull"), (503, error("sync is paused")));
     assert_eq!(s.push(br#"{"text": "x"}"#), (503, error("sync is paused")));
     assert_eq!(s.text().as_deref(), Some("before"));
     assert_eq!(s.get("ping").0, 200);
 
-    s.server.set_paused(false);
+    s.devices.set_paused(false).unwrap();
     assert_eq!(s.get("pull").0, 200);
+}
+
+#[test]
+fn a_removed_phone_is_401_and_others_keep_working() {
+    let mut s = start();
+    let (_, code) = open_setup(&s.server, Duration::from_secs(60));
+    let second = s.token_from_page(&code);
+    let phones = s.devices.all().unwrap();
+    assert_eq!(phones.len(), 2);
+    assert!(phones.iter().all(|d| d.kind == "phone"));
+
+    s.devices.remove(&phones[0].id).unwrap();
+    let first = std::mem::replace(&mut s.token, second);
+    let mut statuses = [s.get("ping").0, 0];
+    s.token = first;
+    statuses[1] = s.get("ping").0;
+    statuses.sort();
+    assert_eq!(statuses, [200, 401]);
+}
+
+#[test]
+fn history_has_every_copy_once_and_nothing_from_a_pause() {
+    let s = start();
+    s.set("copied before the app started");
+    let recorder = s.server.clone();
+    std::thread::spawn(move || recorder.record_copies("Mac"));
+    // Long enough for the recorder to look at least twice.
+    let settle = || std::thread::sleep(Duration::from_millis(700));
+    let clips = || -> Vec<_> {
+        let clips = s.history.search("").unwrap();
+        clips.into_iter().map(|c| (c.source, c.preview)).collect()
+    };
+    let clip = |source: &str, text: &str| (source.to_string(), text.to_string());
+
+    settle();
+    s.clipboard.write("from the Mac").unwrap();
+    settle();
+    assert_eq!(s.push(br#"{"text": "from the phone"}"#).0, 200);
+    settle();
+    let expected = [
+        clip("iPhone", "from the phone"),
+        clip("Mac", "from the Mac"),
+    ];
+    assert_eq!(clips(), expected);
+
+    s.devices.set_paused(true).unwrap();
+    s.clipboard.write("private").unwrap();
+    assert_eq!(s.push(br#"{"text": "refused"}"#).0, 503);
+    settle();
+    s.devices.set_paused(false).unwrap();
+    settle();
+    assert_eq!(clips(), expected, "a copy made while paused stays out");
 }

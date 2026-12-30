@@ -26,6 +26,11 @@ impl Clipboard for MacClipboard {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         autoreleasepool(|_| write(&NSPasteboard::generalPasteboard(), text))
     }
+
+    fn version(&self) -> i64 {
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        autoreleasepool(|_| NSPasteboard::generalPasteboard().changeCount() as i64)
+    }
 }
 
 fn read(pasteboard: &NSPasteboard) -> Option<String> {

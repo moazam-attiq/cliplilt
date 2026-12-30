@@ -15,6 +15,17 @@ pub struct Peer {
     pub name: String,
 }
 
+/// Any paired device, for showing in a list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    /// `phone` or `computer`.
+    pub kind: String,
+    /// UTC, as `YYYY-MM-DD HH:MM:SS`.
+    pub paired_at: String,
+}
+
 impl Devices {
     pub fn open(path: &Path) -> Result<Self> {
         let mut db = Connection::open(path)?;
@@ -39,6 +50,27 @@ impl Devices {
             (),
             |row| row.get(0),
         )
+    }
+
+    /// Whether sync is paused on this device. Survives a restart.
+    pub fn paused(&self) -> Result<bool> {
+        self.db().query_row(
+            "SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'paused')",
+            (),
+            |row| row.get(0),
+        )
+    }
+
+    pub fn set_paused(&self, paused: bool) -> Result<()> {
+        self.db().execute(
+            if paused {
+                "INSERT OR IGNORE INTO settings (key, value) VALUES ('paused', '1')"
+            } else {
+                "DELETE FROM settings WHERE key = 'paused'"
+            },
+            (),
+        )?;
+        Ok(())
     }
 
     pub(crate) fn add_phone(&self, token: &str) -> Result<()> {
@@ -82,6 +114,24 @@ impl Devices {
         let mut query =
             db.prepare("SELECT id, name FROM devices WHERE kind = 'computer' ORDER BY name")?;
         query.query_map((), peer_from_row)?.collect()
+    }
+
+    /// Every paired device, phones first.
+    pub fn all(&self) -> Result<Vec<Device>> {
+        let db = self.db();
+        let mut query = db.prepare(
+            "SELECT id, name, kind, paired_at FROM devices ORDER BY kind DESC, name, paired_at",
+        )?;
+        query
+            .query_map((), |row| {
+                Ok(Device {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    kind: row.get(2)?,
+                    paired_at: row.get(3)?,
+                })
+            })?
+            .collect()
     }
 
     /// Unpairs a device, which is then refused.
@@ -189,6 +239,9 @@ mod tests {
         for _ in 0..2 {
             let devices = Devices::open(&path).unwrap();
             ids.push(devices.own_id().unwrap());
+            assert_eq!(devices.paused().unwrap(), ids.len() == 2, "pause is kept");
+            devices.set_paused(true).unwrap();
+            devices.set_paused(true).unwrap();
             assert!(devices.knows("old-token").unwrap());
             assert_eq!(devices.computers().unwrap(), []);
         }

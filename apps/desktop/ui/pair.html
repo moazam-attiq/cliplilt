@@ -2,20 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Pair a Computer</title>
+<link rel="stylesheet" href="common.css">
 <style>
-  :root { color-scheme: light dark }
-  body { font: 14px/1.45 -apple-system, "Segoe UI", sans-serif; margin: 24px; cursor: default }
-  h1 { font-size: 15px; margin: 0 0 4px }
-  p { margin: 0 0 10px }
-  section { margin-bottom: 26px }
   #code { font: 600 34px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 2px; margin: 8px 0 }
-  button, input { font: inherit; padding: 5px 10px }
   label { display: block; margin-bottom: 10px }
-  input { display: block; box-sizing: border-box; width: 100%; margin-top: 3px }
-  ul { list-style: none; margin: 0 0 10px; padding: 0 }
-  li { display: flex; align-items: center; gap: 10px; padding: 4px 0 }
-  li span:first-child { flex: 1; overflow-wrap: anywhere }
-  [role=status] { min-height: 1.45em }
+  label input { margin-top: 3px }
 </style>
 
 <section aria-labelledby="show">
@@ -43,32 +34,10 @@
   <ul id="paired"></ul>
 </section>
 
+<script src="common.js"></script>
 <script>
-  const { invoke } = window.__TAURI__.core
-  const get = (id) => document.getElementById(id)
   const reachable = {} // id -> true, false or undefined while checking
   let codeError = ''
-  let shown = {}
-
-  // Redraws a list only when it changed, so buttons keep their focus.
-  // Names come from other computers, so they are only ever set as text.
-  function list(id, items, row) {
-    const key = JSON.stringify(items)
-    if (shown[id] === key) return
-    shown[id] = key
-    get(id).replaceChildren(...items.map((item) => {
-      const li = document.createElement('li')
-      li.append(...row(item))
-      return li
-    }))
-  }
-
-  function make(tag, text, onclick) {
-    const element = document.createElement(tag)
-    element.textContent = text
-    if (onclick) element.onclick = onclick
-    return element
-  }
 
   async function refresh() {
     const now = await invoke('overview')
@@ -86,8 +55,7 @@
     list('paired', paired.length ? paired : [null], (p) => {
       if (!p) return [make('span', 'None yet')]
       const state = p.reachable === undefined ? 'Checking…' : p.reachable ? 'Connected' : 'Not reachable'
-      const button = make('button', 'Remove', async () => {
-        if (button.textContent === 'Remove') { button.textContent = 'Really remove?'; return }
+      const button = confirmButton(make('button', 'Remove'), async () => {
         await invoke('remove', { id: p.id })
         delete reachable[p.id]
         refresh()
