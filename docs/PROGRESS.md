@@ -4,7 +4,9 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-None in progress. Milestones 0 to 5 are done. Milestone 6, the release, is next and waits for a go-ahead.
+Milestone 6: the release. The plan was approved on 30 December 2026: a public repo at the end, the MIT licence, version 0.1.0, one Mac disk image for Intel and Apple Silicon, and draft releases built by GitHub Actions. Milestones 0 to 5 are done.
+
+The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no address or token and ask for the setup value. They have not been tried on an iPhone yet.
 
 ## Done
 
@@ -25,7 +27,9 @@ None in progress. Milestones 0 to 5 are done. Milestone 6, the release, is next 
 
 ## Next
 
-1. Plan Milestone 6, the release, and wait for an OK.
+1. Add both ready-made Shortcuts on the iPhone and use them.
+2. Make the Mac disk image, the release build, the README and licence, and do the safety check.
+3. Test the draft release, then the user makes the repo public and publishes it.
 
 ## Decisions
 
@@ -44,7 +48,7 @@ None in progress. Milestones 0 to 5 are done. Milestone 6, the release, is next 
 - All windows are plain HTML, with no React and no build step.
 - Pause covers everything. There is no pause for a single device.
 - The certificate page must be opened in Safari. Chrome on the iPhone saved the certificate as a file and offered no install prompt (seen 29 December 2026).
-- Ready-made Shortcut links moved to Milestone 6. Suggested, not yet agreed: Add buttons plus one copied value holding the address and token. Prefilled Shortcuts are not suggested, because signing them for anyone sends Apple a copy with the token.
+- The ready-made Shortcuts ask for one value holding the address and token. They are not prefilled, because signing them for anyone sends Apple a copy with the token. `shortcuts/build.py` makes them.
 - A pairing try counts when the exchange starts. The swapped details are authenticated, not encrypted. Milestone 2 is split into 2a and 2b.
 - Computers speak protocol 2 since Milestone 3. Older builds are refused with a clear message.
 - The device table is now version 1: text IDs, and either a token hash or a certificate fingerprint.

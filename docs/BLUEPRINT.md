@@ -62,8 +62,8 @@ Every device is paired once and gets its own credential, so removing one never a
 
 1. The Mac shows two QR codes in one window. The setup pages exist only while that window is open, for 10 minutes at most.
 2. The first code opens a page over plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the Mac, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
-3. The second code opens a page over HTTPS, which proves the certificate works. It shows this iPhone’s token and the addresses for the Send and Receive Shortcuts. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
-4. Paste them into the two Shortcuts. From milestone 6, the page has buttons that add ready-made Shortcuts, and an [import question](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in each asks for one copied value. Downloading them needs internet once. The token is never saved in a shared Shortcut, because Apple receives a copy.
+3. The second code opens a page over HTTPS, which proves the certificate works. It gives one value to copy, which holds the Mac’s address and this iPhone’s token. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
+4. The page has buttons that add ready-made Shortcuts, and an [import question](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in each asks for the copied value. The separate values are there too, for building them by hand. Downloading them needs internet once. The token is never saved in a shared Shortcut, because Apple receives a copy.
 
 The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address no longer breaks them.
 
@@ -161,7 +161,7 @@ cliplilt/
   crates/core/        sync rules, pairing, storage, server
   crates/clipboard/   Mac and Windows clipboard adapters
   apps/desktop/       Tauri shell and its windows
-  shortcuts/          how to build Send and Receive
+  shortcuts/          the script that makes Send and Receive, and a guide
   prototype/          the Python server that proved the idea
   docs/               protocol notes and diagram
 ```

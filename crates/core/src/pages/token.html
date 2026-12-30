@@ -7,12 +7,31 @@
   :root { color-scheme: light dark }
   body { font: 18px/1.5 -apple-system, sans-serif; margin: 24px auto; padding: 0 20px; max-width: 34em }
   code { display: block; font-size: 15px; overflow-wrap: anywhere; margin: 4px 0 8px }
+  [hidden] { display: none }
   button { font: inherit; padding: 8px 16px }
+  a { display: inline-block; padding: 8px 16px; border-radius: 8px; background: #0060df; color: #fff; text-decoration: none }
+  li { margin-bottom: 20px }
+  summary { padding: 8px 0 }
   dt { font-weight: 600 }
   dd { margin: 0 0 22px }
 </style>
 <h1>Connect your Shortcuts</h1>
-<p>The secure connection works. Copy these values into your Send and Receive Shortcuts.</p>
+<p>The secure connection works. You need internet for step 2.</p>
+<ol>
+  <li>
+    <p>Copy this iPhone's private setup value.</p>
+    <p><code hidden>{{address}} {{token}}</code><button>Copy</button></p>
+  </li>
+  <li>
+    <p>Add both Shortcuts. Paste the value each time you are asked for it.</p>
+    <p>
+      <a href="https://www.icloud.com/shortcuts/b665676d1385475aa0cc9b1638e1fb9a" target="_blank" rel="noreferrer">Add Send</a>
+      <a href="https://www.icloud.com/shortcuts/5f6ca6e4395240c58311c7f2cc617c46" target="_blank" rel="noreferrer">Add Receive</a>
+    </p>
+  </li>
+</ol>
+<details>
+<summary>Fill in your own Shortcuts instead</summary>
 <dl>
   <dt>Send address</dt>
   <dd><code>{{address}}/push</code><button>Copy</button></dd>
@@ -21,7 +40,8 @@
   <dt>Authorization header, for both</dt>
   <dd><code>{{token}}</code><button>Copy</button></dd>
 </dl>
-<p>The last value is this iPhone's private token. Don't share it. This page stops working when you close the setup window on your Mac.</p>
+</details>
+<p>These values give access to your clipboard, so don't share them. This page stops working when you close the setup window on your Mac.</p>
 <script>
   for (const button of document.querySelectorAll('button')) {
     button.onclick = async () => {

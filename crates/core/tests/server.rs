@@ -125,10 +125,14 @@ impl TestServer {
     fn token_from_page(&self, code: &str) -> String {
         let (status, page) = self.setup_page(code);
         assert_eq!(status, 200);
-        assert!(page.contains(&format!("https://{HOST}:{}/push", self.addr.port())));
+        let address = format!("https://{HOST}:{}", self.addr.port());
+        assert!(page.contains(&format!("{address}/push")));
         let values = page.split("<code>").skip(1);
         let values = values.map(|v| v.split_once("</code>").unwrap().0);
-        values.last().unwrap().to_string()
+        let token = values.last().unwrap().to_string();
+        // The ready-made Shortcuts split this one value at the space.
+        assert!(page.contains(&format!(">{address} {token}</code>")));
+        token
     }
 
     fn request_as(

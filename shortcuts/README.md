@@ -1,8 +1,20 @@
 # iPhone Shortcuts
 
-ClipLilt uses two Shortcuts, Send and Receive. Both need the values from the setup page, which you open by scanning the second QR code in **Set Up iPhone…** on the Mac.
+ClipLilt uses two Shortcuts, one to send and one to receive.
 
-## Send
+## Add the ready-made ones
+
+1. On the Mac, choose **Set Up iPhone…** and follow both QR codes.
+2. On the page from the second code, tap **Copy**.
+3. Tap **Add Send**, and paste the value when the Shortcut asks for it. Do the same with **Add Receive**.
+
+The value is the Mac's address and this iPhone's private token, with a space between them. To connect the same Shortcuts again later, open each one and replace its first text box with a new value.
+
+## Build them by hand
+
+You can also build your own with the separate values under **Fill in your own Shortcuts instead** on the same page.
+
+### Send
 
 1. **Get Clipboard**
 2. **Get Text from** Clipboard
@@ -16,7 +28,7 @@ ClipLilt uses two Shortcuts, Send and Receive. Both need the values from the set
    - **Show Alert** with Dictionary Value as the message
 6. **End If**
 
-## Receive
+### Receive
 
 1. **Get Contents of URL**
    - URL: the Receive address, `https://<mac-name>.local:8765/pull`
@@ -34,11 +46,11 @@ The `error` steps matter because Shortcuts treats a refusal from the Mac as a no
 
 To test them, tick **Pause** on the Mac and run each Shortcut. Both should show "sync is paused".
 
-## Sharing them
+## Make new links
 
-The token gives access to your clipboard, so it must never be saved in a shared Shortcut. Before sharing one as an iCloud link:
+The token gives access to your clipboard, so it must never be saved in a shared Shortcut. [build.py](build.py) makes both Shortcuts without one:
 
-1. Duplicate the Shortcut and work on the copy.
-2. Clear the URL and the `Authorization` value in the copy.
-3. In the copy's details, open Setup and add an import question for each of them.
-4. Open the link on another device and check that it asks for both values and shows no token.
+1. Run `python3 shortcuts/build.py` on a Mac. Apple signs the files, so it receives a copy.
+2. Open both files from `target/shortcuts` and add them. Leave the setup value empty.
+3. Open each one's **Shortcut Details**, then **Setup**, and check that the question is listed. It has gone missing once, and adding the file again fixed it.
+4. Share each one with **Copy iCloud Link**, and put the links in `crates/core/src/pages/token.html`.
