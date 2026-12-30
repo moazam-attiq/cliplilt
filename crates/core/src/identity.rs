@@ -8,7 +8,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use sha2::{Digest, Sha256};
 
-use crate::Devices;
+use crate::{ClipSync, Devices};
 
 pub(crate) const MAX_NAME: usize = 64;
 
@@ -59,13 +59,15 @@ pub(crate) fn fingerprint(cert: &[u8]) -> String {
 pub struct Computer {
     pub(crate) identity: Arc<Identity>,
     pub(crate) devices: Arc<Devices>,
+    pub(crate) sync: ClipSync,
 }
 
 impl Computer {
-    pub fn new(identity: Identity, devices: Arc<Devices>) -> Self {
+    pub fn new(identity: Identity, devices: Arc<Devices>, sync: ClipSync) -> Self {
         Self {
             identity: identity.into(),
             devices,
+            sync,
         }
     }
 }

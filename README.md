@@ -2,7 +2,7 @@
 
 Copy text on one device and paste it on another, across Mac, Windows and iPhone, with no shared Apple Account and no cloud server.
 
-**Status:** early development. A Mac menu bar app moves text both ways between an iPhone and a Mac. A Windows tray app can be built and is not tested on a real PC yet. Syncing text between Mac and Windows comes next.
+**Status:** early development. A Mac menu bar app moves text both ways between an iPhone and a Mac. Text also syncs by itself between a Mac and a Windows PC, but the Windows app is not tested on a real PC yet.
 
 - [Blueprint](docs/BLUEPRINT.md): design, API, security and milestones
 - [Progress](docs/PROGRESS.md): what is done and what is next
@@ -21,15 +21,15 @@ Traffic is HTTPS, using a certificate your Mac creates and your iPhone trusts. T
 
 ## History and devices
 
-**History and Devices…** shows the last 200 clips copied on the Mac or sent from the iPhone, with search. You can copy a clip again, clear everything, or remove a paired device.
+**History and Devices…** shows the last 200 clips copied on this computer or received from your other devices, with search. You can copy a clip again, clear everything, or remove a paired device.
 
-History is stored unencrypted on your Mac. ClipLilt skips copies that password managers mark as hidden, but it saves a password copied from an ordinary app or web page. **Pause** stops saving, sending and receiving until you turn it off.
+History is stored unencrypted on each computer. ClipLilt skips copies that password managers mark as hidden, but it saves a password copied from an ordinary app or web page. **Pause** stops saving, sending and receiving until you turn it off.
 
 ## Windows and pairing
 
 GitHub Actions builds the Windows installer on each push to `main`. Download it from the run's **ClipLilt-Windows** artifact. It isn't signed, so Windows warns before running it.
 
-To connect two computers, choose **Pair a Computer…** on both, then type one computer's 8-digit code on the other. The code is protected with the `spake2` library, which has had no independent security audit.
+To connect two computers, choose **Pair a Computer…** on both, then type one computer's 8-digit code on the other. From then on, everything you copy on one is copied to the other, including passwords from apps that do not mark them as hidden. With three or more computers, pair each one with every other. The code is protected with the `spake2` library, which has had no independent security audit.
 
 ## Run the checks
 

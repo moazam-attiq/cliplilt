@@ -52,7 +52,7 @@
     if (words !== get('words').value) return // A newer search is on its way.
     get('about').textContent = now.paused
       ? 'ClipLilt is paused, so nothing new is saved.'
-      : 'The last 200 clips, stored unencrypted on this Mac only.'
+      : 'The last 200 clips, stored unencrypted on this computer.'
     list('clips', now.clips.length ? now.clips : [null], (c) => c
       ? [lines(c.preview, `${c.source}, ${time(c.at)}`), make('button', 'Copy', () => run('Copied.', 'copy_clip', { id: c.id }))]
       : [make('span', words ? 'Nothing found' : 'Nothing copied yet')])

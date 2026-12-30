@@ -1,71 +1,39 @@
 //! Every endpoint and error over real HTTPS on a random free port, with a fake clipboard.
 
+mod common;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
-use cliplilt_core::{Clipboard, ClipboardError, Devices, History, MAX_BYTES, Root, Server};
+use cliplilt_core::{MAX_BYTES, Root, Server};
+use common::{Device, FakeClipboard, device, device_with, pair, within};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use serde_json::{Value, json};
 
 const HOST: &str = "test-mac.local";
 const MIXED: &str = "Hello 👋🏽 👨‍👩‍👧\nاردو متن، کیا حال ہے؟\r\n\ttab \"quotes\" \\ end\n";
 
-#[derive(Default)]
-struct FakeClipboard {
-    text: Mutex<Option<String>>,
-    version: AtomicI64,
-    broken: bool,
-}
-
-impl Clipboard for FakeClipboard {
-    fn read(&self) -> Result<Option<String>, ClipboardError> {
-        if self.broken {
-            return Err(ClipboardError);
-        }
-        Ok(self.text.lock().unwrap().clone())
-    }
-
-    fn write(&self, text: &str) -> Result<(), ClipboardError> {
-        if self.broken {
-            return Err(ClipboardError);
-        }
-        *self.text.lock().unwrap() = Some(text.into());
-        self.version.fetch_add(1, Ordering::SeqCst);
-        Ok(())
-    }
-
-    fn version(&self) -> i64 {
-        self.version.load(Ordering::SeqCst)
-    }
-}
-
 struct TestServer {
     addr: SocketAddr,
-    clipboard: Arc<FakeClipboard>,
-    devices: Arc<Devices>,
-    history: Arc<History>,
+    mac: Device,
     server: Server,
     tls: Arc<ClientConfig>,
     token: String,
 }
 
 fn start_with(clipboard: FakeClipboard) -> TestServer {
-    let clipboard = Arc::new(clipboard);
+    let mac = device_with("Mac", clipboard);
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
-    let devices = Arc::new(Devices::open(":memory:".as_ref()).unwrap());
-    let history = Arc::new(History::open(":memory:".as_ref()).unwrap());
     let root = Root::generate().unwrap();
     let server = Server::new(
         HOST,
         addr.port(),
         root,
-        devices.clone(),
-        clipboard.clone(),
-        history.clone(),
+        mac.devices.clone(),
+        mac.sync.clone(),
     );
     run(server.serve(listener).unwrap());
 
@@ -86,9 +54,7 @@ fn start_with(clipboard: FakeClipboard) -> TestServer {
         .with_no_client_auth();
     let mut s = TestServer {
         addr,
-        clipboard,
-        devices,
-        history,
+        mac,
         server,
         tls: tls.into(),
         token: String::new(),
@@ -195,11 +161,11 @@ impl TestServer {
     }
 
     fn set(&self, text: &str) {
-        *self.clipboard.text.lock().unwrap() = Some(text.into());
+        *self.mac.clipboard.text.lock().unwrap() = Some(text.into());
     }
 
     fn text(&self) -> Option<String> {
-        self.clipboard.text.lock().unwrap().clone()
+        self.mac.clipboard.text.lock().unwrap().clone()
     }
 }
 
@@ -418,13 +384,13 @@ fn clipboard_failure_is_500() {
 fn paused_sync_is_503_until_resumed() {
     let s = start();
     s.set("before");
-    s.devices.set_paused(true).unwrap();
+    s.mac.devices.set_paused(true).unwrap();
     assert_eq!(s.get("pull"), (503, error("sync is paused")));
     assert_eq!(s.push(br#"{"text": "x"}"#), (503, error("sync is paused")));
     assert_eq!(s.text().as_deref(), Some("before"));
     assert_eq!(s.get("ping").0, 200);
 
-    s.devices.set_paused(false).unwrap();
+    s.mac.devices.set_paused(false).unwrap();
     assert_eq!(s.get("pull").0, 200);
 }
 
@@ -433,11 +399,11 @@ fn a_removed_phone_is_401_and_others_keep_working() {
     let mut s = start();
     let (_, code) = open_setup(&s.server, Duration::from_secs(60));
     let second = s.token_from_page(&code);
-    let phones = s.devices.all().unwrap();
+    let phones = s.mac.devices.all().unwrap();
     assert_eq!(phones.len(), 2);
     assert!(phones.iter().all(|d| d.kind == "phone"));
 
-    s.devices.remove(&phones[0].id).unwrap();
+    s.mac.devices.remove(&phones[0].id).unwrap();
     let first = std::mem::replace(&mut s.token, second);
     let mut statuses = [s.get("ping").0, 0];
     s.token = first;
@@ -450,32 +416,47 @@ fn a_removed_phone_is_401_and_others_keep_working() {
 fn history_has_every_copy_once_and_nothing_from_a_pause() {
     let s = start();
     s.set("copied before the app started");
-    let recorder = s.server.clone();
-    std::thread::spawn(move || recorder.record_copies("Mac"));
+    let sync = s.mac.sync.clone();
+    std::thread::spawn(move || sync.watch());
     // Long enough for the recorder to look at least twice.
     let settle = || std::thread::sleep(Duration::from_millis(700));
-    let clips = || -> Vec<_> {
-        let clips = s.history.search("").unwrap();
-        clips.into_iter().map(|c| (c.source, c.preview)).collect()
-    };
+    let clips = || s.mac.saved();
     let clip = |source: &str, text: &str| (source.to_string(), text.to_string());
 
     settle();
-    s.clipboard.write("from the Mac").unwrap();
+    s.mac.copy("from the Mac");
     settle();
     assert_eq!(s.push(br#"{"text": "from the phone"}"#).0, 200);
     settle();
     let expected = [
         clip("iPhone", "from the phone"),
-        clip("Mac", "from the Mac"),
+        clip("here", "from the Mac"),
     ];
     assert_eq!(clips(), expected);
 
-    s.devices.set_paused(true).unwrap();
-    s.clipboard.write("private").unwrap();
+    s.mac.devices.set_paused(true).unwrap();
+    s.mac.copy("private");
     assert_eq!(s.push(br#"{"text": "refused"}"#).0, 503);
     settle();
-    s.devices.set_paused(false).unwrap();
+    s.mac.devices.set_paused(false).unwrap();
     settle();
     assert_eq!(clips(), expected, "a copy made while paused stays out");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn text_from_the_phone_also_reaches_a_paired_computer() {
+    let s = tokio::task::spawn_blocking(start).await.unwrap();
+    let pc = device("PC").watch();
+    pair(&s.mac, &pc).await;
+    pc.computer.connect(&s.mac.serve()).await.unwrap();
+    assert!(within(Duration::from_secs(4), || s.mac.sees(&pc)).await);
+
+    let s = tokio::task::spawn_blocking(move || {
+        assert_eq!(s.push(br#"{"text": "from the phone"}"#).0, 200);
+        s
+    });
+    let s = s.await.unwrap();
+    assert!(within(Duration::from_secs(4), || pc.text() == "from the phone").await);
+    assert_eq!(s.mac.saved()[0].0, "iPhone");
+    assert_eq!(pc.saved()[0].0, "Mac");
 }

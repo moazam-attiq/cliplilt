@@ -4,7 +4,7 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-None in progress. Milestone 5 is done on the Mac. Next in the build order is Milestone 3, once the user says so.
+Milestone 3: automatic sync between computers. The code is built and tested on this Mac against a simulated PC. The slowest of 16 copies took 0.33 seconds, and 100 rapid copies caused no echo. The Windows clipboard code only type-checks so far. It has not been run, because that needs a push to GitHub.
 
 Milestone 2 is on hold until a PC is available. The new Mac app is installed and the iPhone still works with it (confirmed 30 December 2026). GitHub Actions passes and builds the Windows installer, but the Windows app has not been opened on a real PC, so `m2` is not tagged.
 
@@ -20,12 +20,14 @@ Milestone 2 is on hold until a PC is available. The new Mac app is installed and
 - Milestone 2b code: the Windows tray app, the pairing window and GitHub Actions. Its tests pass on Windows in GitHub Actions.
 - Milestone 5 on the Mac: history, search, copy, clear, pause and removing an iPhone all checked on a real Mac and iPhone (confirmed 30 December 2026, tag `m5`).
 - Both Shortcuts show the Mac's error messages (checked on a real iPhone with Pause, 30 December 2026). A removed iPhone had been refused silently.
+- Milestone 3 code: sync rules in `sync.rs`, lasting connections, the Windows clipboard, and history and Pause on Windows.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-1. When a PC is available, install the Windows build from GitHub Actions. Pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
-2. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
+1. Push after the user agrees, so GitHub Actions compiles and tests the Windows part.
+2. Install the new Mac build and check that the iPhone still works.
+3. When a PC is available, install the Windows build from GitHub Actions and check Milestones 2 and 3 together. Pair with one code, restart both, see that they connect. Copy on one and paste on the other within 1 second, both ways. Then remove one and see it refused. Then tag `m2` and `m3`.
 
 ## Decisions
 
@@ -46,10 +48,11 @@ Milestone 2 is on hold until a PC is available. The new Mac app is installed and
 - The certificate page must be opened in Safari. Chrome on the iPhone saved the certificate as a file and offered no install prompt (seen 29 December 2026).
 - Ready-made Shortcut links moved to Milestone 6. Suggested, not yet agreed: Add buttons plus one copied value holding the address and token. Prefilled Shortcuts are not suggested, because signing them for anyone sends Apple a copy with the token.
 - A pairing try counts when the exchange starts. The swapped details are authenticated, not encrypted. Milestone 2 is split into 2a and 2b.
-- `hello` has no `counter` yet. It arrives with the sync rules in Milestone 3.
+- Computers speak protocol 2 since Milestone 3. Older builds are refused with a clear message.
 - The device table is now version 1: text IDs, and either a token hash or a certificate fingerprint.
-- The Windows app has no iPhone setup and no Pause, since it does not read the clipboard until Milestone 3.
-- History keeps `source` as a name, not a device ID, so it stays readable after a device is removed. The counter and SHA-256 belong to the sync messages in Milestone 3.
+- The Windows app has no iPhone setup. The Mac is the home computer.
+- `clipboard-win` handles the Windows clipboard. A paired computer's last address is saved, for networks that block mDNS.
+- History keeps `source` as a name, not a device ID, so it stays readable after a device is removed.
 - Text already on the clipboard when the app starts is not saved.
 - Computers are found with `mdns-sd`, which its authors call beta. Typing an IP address also works.
 - CI pins Rust 1.100.1, so a new Rust release cannot break it. The discovery test is skipped there.

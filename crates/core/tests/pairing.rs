@@ -1,11 +1,12 @@
 //! Two computers pairing and connecting over real sockets on random free ports.
 
-use std::net::TcpListener;
-use std::path::Path;
+mod common;
+
 use std::sync::Arc;
 use std::time::Duration;
 
-use cliplilt_core::{Computer, Devices, Identity, Peer};
+use cliplilt_core::{Devices, Identity, Peer};
+use common::{Device, FakeClipboard, device, device_from, listen, pair};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use spake2::{Ed25519Group, Identity as Side, Password, Spake2};
@@ -16,21 +17,12 @@ use tokio_tungstenite::{WebSocketStream, accept_async, client_async};
 
 const MINUTE: Duration = Duration::from_secs(60);
 
-struct Device {
-    computer: Computer,
-    devices: Arc<Devices>,
+trait Pairs {
+    fn names(&self) -> Vec<String>;
+    fn show_code(&self, lifetime: Duration) -> (String, String, JoinHandle<Option<Peer>>);
 }
 
-fn device(name: &str) -> Device {
-    let devices = Arc::new(Devices::open(Path::new(":memory:")).unwrap());
-    let identity = Identity::generate(&devices.own_id().unwrap(), name).unwrap();
-    Device {
-        computer: Computer::new(identity, devices.clone()),
-        devices,
-    }
-}
-
-impl Device {
+impl Pairs for Device {
     fn names(&self) -> Vec<String> {
         let computers = self.devices.computers().unwrap();
         computers.into_iter().map(|c| c.name).collect()
@@ -42,24 +34,6 @@ impl Device {
         let (code, waiting) = self.computer.open_pairing(listener, lifetime).unwrap();
         (address, code, tokio::spawn(waiting))
     }
-
-    fn serve(&self) -> String {
-        let (listener, address) = listen();
-        tokio::spawn(self.computer.serve_peers(listener).unwrap());
-        address
-    }
-}
-
-fn listen() -> (TcpListener, String) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap().to_string();
-    (listener, address)
-}
-
-async fn pair(host: &Device, guest: &Device) {
-    let (address, code, waiting) = host.show_code(MINUTE);
-    guest.computer.pair_with(&address, &code).await.unwrap();
-    waiting.await.unwrap().unwrap();
 }
 
 /// A code that is certainly wrong.
@@ -111,10 +85,7 @@ async fn trust_survives_reopening_the_database() {
     let pc = device("PC");
     let devices = Arc::new(Devices::open(&path).unwrap());
     let identity = Identity::generate(&devices.own_id().unwrap(), "Mac").unwrap();
-    let mac = Device {
-        computer: Computer::new(identity, devices.clone()),
-        devices,
-    };
+    let mac = device_from(identity, devices, FakeClipboard::default());
     pair(&mac, &pc).await;
     let saved = mac.devices.computers().unwrap();
     drop(mac);
@@ -160,7 +131,7 @@ async fn leaving_before_the_answer_is_checked_still_costs_a_try() {
     let (address, _, waiting) = mac.show_code(MINUTE);
     for _ in 0..3 {
         let mut socket = raw_client(&address).await;
-        socket.send(start(1)).await.unwrap();
+        socket.send(start(2)).await.unwrap();
         let reply = read(&mut socket).await;
         assert_eq!(reply["type"], "start");
     }
@@ -253,7 +224,7 @@ async fn another_version_gets_a_clear_error_and_costs_no_try() {
     let (address, code, waiting) = mac.show_code(MINUTE);
     for _ in 0..4 {
         let mut socket = raw_client(&address).await;
-        socket.send(start(2)).await.unwrap();
+        socket.send(start(1)).await.unwrap();
         let reply = read(&mut socket).await;
         assert_eq!(reply["type"], "error");
         assert!(

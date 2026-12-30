@@ -4,7 +4,7 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use cliplilt_core::{Computer, Devices, Discovery, Identity};
+use cliplilt_core::{ClipSync, Computer, Devices, Discovery, Identity};
 use serde_json::{Value, json};
 use tauri::async_runtime::JoinHandle;
 use tauri::{App, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -22,6 +22,7 @@ const WINDOW: &str = "pair";
 pub struct Pairing {
     computer: Computer,
     devices: Arc<Devices>,
+    sync: ClipSync,
     name: String,
     /// `None` if this network or computer does not allow it.
     discovery: Option<Discovery>,
@@ -38,7 +39,12 @@ struct Showing {
 
 type Shared<'a> = State<'a, Arc<Pairing>>;
 
-pub fn start(app: &App, listener: TcpListener, devices: Arc<Devices>) -> Result<(), String> {
+pub fn start(
+    app: &App,
+    listener: TcpListener,
+    devices: Arc<Devices>,
+    sync: ClipSync,
+) -> Result<(), String> {
     let name = computer_name();
     let id = devices
         .own_id()
@@ -48,19 +54,28 @@ pub fn start(app: &App, listener: TcpListener, devices: Arc<Devices>) -> Result<
     })?;
     let identity = Identity::from_secret_pem(&pem, &id, &name)
         .map_err(|e| format!("This computer's saved key is damaged: {e}"))?;
-    let computer = Computer::new(identity, devices.clone());
+    let computer = Computer::new(identity, devices.clone(), sync.clone());
     let serving = computer
         .serve_peers(listener)
         .map_err(|e| format!("Could not start: {e}"))?;
     tauri::async_runtime::spawn(serving);
     let discovery = Discovery::start(&computer, SERVICE, PEER_PORT).ok();
-    app.manage(Arc::new(Pairing {
+    let pairing = Arc::new(Pairing {
         computer,
         devices,
+        sync,
         name,
         discovery,
         showing: Mutex::default(),
-    }));
+    });
+    app.manage(pairing.clone());
+    tauri::async_runtime::spawn(async move {
+        let find = |id: &str| {
+            let found = pairing.found().into_iter().find(|f| f.id == id)?;
+            Some(format!("{}:{}", found.address, found.port))
+        };
+        pairing.computer.stay_connected(PEER_PORT, find).await;
+    });
     Ok(())
 }
 
@@ -108,7 +123,7 @@ pub async fn overview(pairing: Shared<'_>) -> Result<Value, String> {
         .collect();
     let paired: Vec<_> = paired
         .into_iter()
-        .map(|p| json!({"id": p.id, "name": p.name}))
+        .map(|p| json!({"id": p.id, "name": p.name, "connected": pairing.sync.connected(&p.id)}))
         .collect();
     let showing = pairing.showing();
     Ok(json!({
@@ -167,17 +182,6 @@ pub async fn pair_with(
     };
     let peer = pairing.computer.pair_with(&address, &code).await?;
     Ok(peer.name)
-}
-
-/// Whether a paired computer answers and still trusts this one.
-#[tauri::command]
-pub async fn check(pairing: Shared<'_>, id: String) -> Result<bool, String> {
-    let Some(found) = pairing.found().into_iter().find(|f| f.id == id) else {
-        return Ok(false);
-    };
-    let address = format!("{}:{}", found.address, found.port);
-    let peer = pairing.computer.connect(&address).await;
-    Ok(peer.is_ok_and(|p| p.id == id))
 }
 
 #[tauri::command]

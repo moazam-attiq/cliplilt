@@ -1,7 +1,6 @@
 use std::io;
 use std::net::TcpListener;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -13,13 +12,10 @@ use axum_server::tls_rustls::RustlsConfig;
 use serde_json::{Value, json};
 
 use crate::setup::{Setup, token_page};
-use crate::{Clipboard, ClipboardError, Devices, History, Root};
+use crate::{ClipSync, ClipboardError, Devices, Root};
 
 /// Limit for a pushed request body and for pulled text.
 pub const MAX_BYTES: usize = 1_000_000;
-
-/// How often to look for a new copy. macOS has no event for it.
-const POLL: Duration = Duration::from_millis(250);
 
 type Reply = (StatusCode, Value);
 
@@ -32,54 +28,19 @@ pub struct Server {
     pub(crate) root: Arc<Root>,
     pub(crate) devices: Arc<Devices>,
     pub(crate) setup: Arc<Mutex<Option<Setup>>>,
-    clipboard: Arc<dyn Clipboard>,
-    history: Arc<History>,
-    /// Held while a clip moves between the clipboard and history, so a clip from the
-    /// iPhone is saved as such before `record_copies` notices it.
-    moving: Arc<Mutex<()>>,
+    sync: ClipSync,
 }
 
 impl Server {
     /// `host` is this computer's `.local` name.
-    pub fn new(
-        host: &str,
-        port: u16,
-        root: Root,
-        devices: Arc<Devices>,
-        clipboard: Arc<dyn Clipboard>,
-        history: Arc<History>,
-    ) -> Self {
+    pub fn new(host: &str, port: u16, root: Root, devices: Arc<Devices>, sync: ClipSync) -> Self {
         Self {
             host: host.into(),
             address: format!("https://{host}:{port}").into(),
             root: root.into(),
             devices,
             setup: Arc::default(),
-            clipboard,
-            history,
-            moving: Arc::default(),
-        }
-    }
-
-    /// Saves everything copied on this computer from now on, unless paused.
-    /// Never returns, so it needs its own thread.
-    pub fn record_copies(&self, source: &str) {
-        let mut seen = self.clipboard.version();
-        loop {
-            std::thread::sleep(POLL);
-            let _moving = self.moving.lock().unwrap_or_else(PoisonError::into_inner);
-            let version = self.clipboard.version();
-            if version == seen {
-                continue;
-            }
-            seen = version;
-            // If the setting cannot be read, assume paused.
-            if !self.devices.paused().unwrap_or(true)
-                && let Ok(Some(text)) = self.clipboard.read()
-            {
-                // Losing one entry is better than stopping.
-                let _ = self.history.add(source, &text);
-            }
+            sync,
         }
     }
 
@@ -119,10 +80,7 @@ impl Server {
         let path = request.uri().path().to_string();
         match (request.method(), path.trim_matches('/')) {
             (&Method::GET, "ping") => (StatusCode::OK, json!({"ok": true})),
-            // If the setting cannot be read, assume paused.
-            (&Method::GET, "pull") | (&Method::POST, "push")
-                if self.devices.paused().unwrap_or(true) =>
-            {
+            (&Method::GET, "pull") | (&Method::POST, "push") if self.sync.paused() => {
                 error(StatusCode::SERVICE_UNAVAILABLE, "sync is paused")
             }
             (&Method::GET, "pull") => self.pull().await,
@@ -134,7 +92,7 @@ impl Server {
     }
 
     async fn pull(&self) -> Reply {
-        match self.with_clipboard(|clipboard| clipboard.read()).await {
+        match self.with_clipboard(|sync| sync.read()).await {
             Err(ClipboardError) => error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "could not read the clipboard",
@@ -177,15 +135,8 @@ impl Server {
             }
         };
         let chars = text.chars().count();
-        let (history, moving) = (self.history.clone(), self.moving.clone());
         match self
-            .with_clipboard(move |clipboard| {
-                let _moving = moving.lock().unwrap_or_else(PoisonError::into_inner);
-                clipboard.write(&text)?;
-                // The text did arrive, so a history problem is no reason to fail.
-                let _ = history.add("iPhone", &text);
-                Ok(())
-            })
+            .with_clipboard(move |sync| sync.push("iPhone", text))
             .await
         {
             Ok(()) => (StatusCode::OK, json!({"ok": true, "chars": chars})),
@@ -199,10 +150,10 @@ impl Server {
     /// Clipboard calls can block on another app, so they stay off the async threads.
     async fn with_clipboard<T: Send + 'static>(
         &self,
-        run: impl FnOnce(&dyn Clipboard) -> Result<T, ClipboardError> + Send + 'static,
+        run: impl FnOnce(ClipSync) -> Result<T, ClipboardError> + Send + 'static,
     ) -> Result<T, ClipboardError> {
-        let clipboard = self.clipboard.clone();
-        tokio::task::spawn_blocking(move || run(&*clipboard))
+        let sync = self.sync.clone();
+        tokio::task::spawn_blocking(move || run(sync))
             .await
             .unwrap_or(Err(ClipboardError))
     }

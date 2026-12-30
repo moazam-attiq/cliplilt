@@ -5,7 +5,7 @@
 //! certificate fingerprint with an HMAC made from that key.
 
 use std::io;
-use std::net::TcpListener;
+use std::net::{IpAddr, TcpListener};
 use std::time::Duration;
 
 use aws_lc_rs::hmac;
@@ -15,7 +15,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 use crate::identity::{MAX_NAME, fingerprint};
-use crate::wire::{PROTOCOL, Result, Wire, check_protocol, text};
+use crate::wire::{PROTOCOL, Result, SMALL, Wire, address_of, check_protocol, text};
 use crate::{Computer, Peer};
 
 const TRIES: u32 = 3;
@@ -59,8 +59,9 @@ impl Computer {
     }
 
     async fn host(&self, stream: TcpStream, code: &str, tries: &mut u32) -> Result<Peer> {
-        let mut wire = Wire::accept(stream).await?;
-        let result = self.host_exchange(&mut wire, code, tries).await;
+        let ip = address_of(&stream)?;
+        let mut wire = Wire::accept(stream, SMALL).await?;
+        let result = self.host_exchange(&mut wire, ip, code, tries).await;
         match &result {
             Ok(_) => wire.close().await,
             Err(e) => wire.refuse(e).await,
@@ -71,6 +72,7 @@ impl Computer {
     async fn host_exchange(
         &self,
         wire: &mut Wire<TcpStream>,
+        ip: IpAddr,
         code: &str,
         tries: &mut u32,
     ) -> Result<Peer> {
@@ -88,7 +90,7 @@ impl Computer {
 
         let (peer, cert) = self.verified(&wire.receive("confirm").await?, &key, GUEST)?;
         wire.send(self.confirm_message(&key, HOST)).await?;
-        self.trust(&peer, &cert)?;
+        self.trust(&peer, &cert, ip)?;
         Ok(peer)
     }
 
@@ -107,7 +109,8 @@ impl Computer {
         let stream = TcpStream::connect(address)
             .await
             .map_err(|_| "Could not reach the other computer, or its code has expired")?;
-        let mut wire = Wire::connect("/pair", stream).await?;
+        let ip = address_of(&stream)?;
+        let mut wire = Wire::connect("/pair", stream, SMALL).await?;
         let (state, message) = Spake2::<Ed25519Group>::start_a(
             &Password::new(code),
             &Side::new(GUEST),
@@ -120,7 +123,7 @@ impl Computer {
 
         wire.send(self.confirm_message(&key, GUEST)).await?;
         let (peer, cert) = self.verified(&wire.receive("confirm").await?, &key, HOST)?;
-        self.trust(&peer, &cert)?;
+        self.trust(&peer, &cert, ip)?;
         wire.close().await;
         Ok(peer)
     }
@@ -164,9 +167,10 @@ impl Computer {
         Ok((peer, cert.into()))
     }
 
-    fn trust(&self, peer: &Peer, cert: &str) -> Result<()> {
+    fn trust(&self, peer: &Peer, cert: &str, ip: IpAddr) -> Result<()> {
         self.devices
             .add_computer(peer, cert)
+            .and_then(|_| self.devices.set_address(&peer.id, ip))
             .map_err(|e| format!("Could not save the paired computer: {e}"))
     }
 }

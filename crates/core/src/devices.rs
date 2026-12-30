@@ -1,5 +1,6 @@
 //! Paired devices, kept in SQLite. Only a hash of each token is stored.
 
+use std::net::IpAddr;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -69,6 +70,48 @@ impl Devices {
                 "DELETE FROM settings WHERE key = 'paused'"
             },
             (),
+        )?;
+        Ok(())
+    }
+
+    /// The highest copy counter this device has seen.
+    pub(crate) fn counter(&self) -> Result<u64> {
+        let counter: Option<String> = self
+            .db()
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'counter'",
+                (),
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(counter.and_then(|c| c.parse().ok()).unwrap_or(0))
+    }
+
+    pub(crate) fn set_counter(&self, counter: u64) -> Result<()> {
+        self.db().execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('counter', ?1)",
+            params![counter.to_string()],
+        )?;
+        Ok(())
+    }
+
+    /// Where a paired computer was last reached, in case discovery cannot find it.
+    pub(crate) fn address(&self, id: &str) -> Result<Option<String>> {
+        let address = self
+            .db()
+            .query_row(
+                "SELECT address FROM devices WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(address.flatten())
+    }
+
+    pub(crate) fn set_address(&self, id: &str, address: IpAddr) -> Result<()> {
+        self.db().execute(
+            "UPDATE devices SET address = ?2 WHERE id = ?1",
+            params![id, address.to_string()],
         )?;
         Ok(())
     }
@@ -158,7 +201,8 @@ fn peer_from_row(row: &Row) -> Result<Peer> {
     })
 }
 
-/// Milestone 4 stored phones only. Version 1 of the table also holds computers.
+/// Milestone 4 stored phones only. Version 1 of the table also holds computers,
+/// and version 2 remembers their addresses.
 fn upgrade(db: &mut Connection) -> Result<()> {
     let change = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let version: i64 = change.query_row("PRAGMA user_version", (), |row| row.get(0))?;
@@ -182,6 +226,12 @@ fn upgrade(db: &mut Connection) -> Result<()> {
             DROP TABLE old_devices;
             CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
             PRAGMA user_version = 1;",
+        )?;
+    }
+    if version < 2 {
+        change.execute_batch(
+            "ALTER TABLE devices ADD COLUMN address TEXT;
+            PRAGMA user_version = 2;",
         )?;
     }
     change.commit()
@@ -242,6 +292,11 @@ mod tests {
             assert_eq!(devices.paused().unwrap(), ids.len() == 2, "pause is kept");
             devices.set_paused(true).unwrap();
             devices.set_paused(true).unwrap();
+            assert_eq!(
+                devices.counter().unwrap(),
+                if ids.len() == 2 { 7 } else { 0 }
+            );
+            devices.set_counter(7).unwrap();
             assert!(devices.knows("old-token").unwrap());
             assert_eq!(devices.computers().unwrap(), []);
         }

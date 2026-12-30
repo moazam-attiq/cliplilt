@@ -1,8 +1,8 @@
-//! The History and Devices window. Mac only until Windows reads its clipboard.
+//! The History and Devices window.
 
 use std::sync::Arc;
 
-use cliplilt_clipboard::MacClipboard;
+use cliplilt_clipboard::SystemClipboard;
 use cliplilt_core::{Clipboard, Devices, History};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -46,7 +46,7 @@ pub async fn history(
 pub async fn copy_clip(history: State<'_, Arc<History>>, id: i64) -> Result<(), String> {
     let text = history.text(id).map_err(|e| e.to_string())?;
     let text = text.ok_or("This clip is no longer in history")?;
-    MacClipboard
+    SystemClipboard
         .write(&text)
         .map_err(|_| "Could not write the clipboard".into())
 }

@@ -3,7 +3,6 @@
 // Without this, Windows opens a console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-#[cfg(target_os = "macos")]
 mod history;
 #[cfg(target_os = "macos")]
 mod iphone;
@@ -15,7 +14,8 @@ use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cliplilt_core::Devices;
+use cliplilt_clipboard::SystemClipboard;
+use cliplilt_core::{ClipSync, Devices, History};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{App, AppHandle, Manager, RunEvent, Wry};
@@ -23,6 +23,12 @@ use tauri_plugin_autostart::ManagerExt;
 
 /// Debug builds keep to themselves, so they can run next to the installed app.
 const DEV: bool = cfg!(debug_assertions);
+/// How history names copies made on this computer.
+const SOURCE: &str = if cfg!(target_os = "macos") {
+    "Mac"
+} else {
+    "This PC"
+};
 const DATABASE: &str = if DEV { "dev.sqlite" } else { "cliplilt.sqlite" };
 /// Used by iPhone setup and by computer pairing, one at a time.
 const SETUP_PORT: u16 = if DEV { 18766 } else { 8766 };
@@ -30,7 +36,6 @@ const PEER_PORT: u16 = if DEV { 18767 } else { 8767 };
 
 /// What the menu controls once everything has started.
 struct Running {
-    #[cfg(target_os = "macos")]
     devices: Arc<Devices>,
     #[cfg(target_os = "macos")]
     iphone: iphone::Iphone,
@@ -43,13 +48,9 @@ fn main() {
             pairing::overview,
             pairing::new_code,
             pairing::pair_with,
-            pairing::check,
             pairing::remove,
-            #[cfg(target_os = "macos")]
             history::history,
-            #[cfg(target_os = "macos")]
             history::copy_clip,
-            #[cfg(target_os = "macos")]
             history::clear_history,
         ])
         .setup(|app| {
@@ -73,12 +74,9 @@ fn main() {
 fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     let started = start(app);
     let running = started.is_ok();
-    #[cfg(target_os = "macos")]
     let paused = started
         .as_ref()
         .is_ok_and(|r| r.devices.paused().unwrap_or(true));
-    #[cfg(not(target_os = "macos"))]
-    let paused = false;
     let status_text = match &started {
         Ok(_) => running_text(paused),
         Err(message) => message,
@@ -95,12 +93,9 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
 
     let menu = Menu::new(app)?;
     menu.append(&status)?;
-    #[cfg(target_os = "macos")]
     let pause = check("pause", "Pause", running, paused)?;
-    #[cfg(target_os = "macos")]
     menu.append(&pause)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-    #[cfg(target_os = "macos")]
     menu.append(&item("history", "History and Devices…", running)?)?;
     #[cfg(target_os = "macos")]
     menu.append(&item("iphone", "Set Up iPhone…", running)?)?;
@@ -124,9 +119,7 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
             ("pair", Ok(_)) => pairing::open(app),
             #[cfg(target_os = "macos")]
             ("iphone", Ok(running)) => running.iphone.open_setup(app),
-            #[cfg(target_os = "macos")]
             ("history", Ok(_)) => history::open(app),
-            #[cfg(target_os = "macos")]
             ("pause", Ok(running)) => {
                 let on = pause.is_checked().unwrap_or(true);
                 match running.devices.set_paused(on) {
@@ -169,19 +162,19 @@ fn start(app: &App) -> Result<Running, String> {
     let database = database(app).map_err(|e| format!("Cannot use the app data folder: {e}"))?;
     let devices = Devices::open(&database).map_err(|e| format!("Problem with the devices: {e}"))?;
     let devices = Arc::new(devices);
-    pairing::start(app, peers, devices.clone())?;
-    #[cfg(target_os = "macos")]
-    let history = {
-        let history = cliplilt_core::History::open(&database);
-        let history = Arc::new(history.map_err(|e| format!("Problem with the history: {e}"))?);
-        app.manage(history.clone());
-        app.manage(devices.clone());
-        history
-    };
+    let history = History::open(&database).map_err(|e| format!("Problem with the history: {e}"))?;
+    let history = Arc::new(history);
+    let clipboard = Arc::new(SystemClipboard);
+    let sync = ClipSync::new(SOURCE, clipboard, devices.clone(), history.clone())
+        .map_err(|e| format!("Problem with the devices: {e}"))?;
+    pairing::start(app, peers, devices.clone(), sync.clone())?;
+    app.manage(history);
+    app.manage(devices.clone());
+    let watching = sync.clone();
+    std::thread::spawn(move || watching.watch());
     Ok(Running {
         #[cfg(target_os = "macos")]
-        iphone: iphone::Iphone::start(phones, devices.clone(), history)?,
-        #[cfg(target_os = "macos")]
+        iphone: iphone::Iphone::start(phones, devices.clone(), sync)?,
         devices,
     })
 }

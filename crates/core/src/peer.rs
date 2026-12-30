@@ -3,10 +3,12 @@
 
 use std::fmt;
 use std::io;
-use std::net::TcpListener;
+use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::future::join_all;
+use futures_util::{SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, aws_lc_rs, verify_tls13_signature};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
@@ -16,20 +18,33 @@ use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, DistinguishedName, Error, ServerConfig,
     SignatureScheme,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
+use tokio::sync::watch;
 use tokio::time::timeout;
+use tokio_rustls::client::TlsStream;
 use tokio_rustls::{TlsAcceptor, TlsConnector};
+use tokio_tungstenite::tungstenite::Message;
 
 use crate::identity::fingerprint;
-use crate::wire::{PROTOCOL, Result, Wire, check_protocol, text};
-use crate::{Computer, Devices, Peer};
+use crate::sync::{Link, LocalClip};
+use crate::wire::{
+    CLIP, PROTOCOL, Result, Wire, address_of, check_protocol, counter, decode, text,
+};
+use crate::{Computer, Devices, MAX_BYTES, Peer};
 
 const HELLO_LIMIT: Duration = Duration::from_secs(10);
 
+/// Each side pings this often, and hangs up after hearing nothing for `SILENCE`.
+/// That is how a computer that fell asleep is noticed. Tests cannot wait that long.
+const BEAT: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 5_000 });
+const SILENCE: Duration = Duration::from_millis(if cfg!(test) { 1_000 } else { 15_000 });
+const RETRY: Duration = Duration::from_secs(3);
+
 impl Computer {
-    /// Answers paired computers until dropped. Everyone else is refused.
+    /// Accepts paired computers until dropped, and syncs with them. Everyone else
+    /// is refused.
     pub fn serve_peers(
         &self,
         listener: TcpListener,
@@ -45,25 +60,36 @@ impl Computer {
                     continue;
                 };
                 let (computer, acceptor) = (computer.clone(), acceptor.clone());
-                tokio::spawn(timeout(HELLO_LIMIT, async move {
-                    let Ok(stream) = acceptor.accept(stream).await else {
-                        return;
+                tokio::spawn(async move {
+                    let opening = async {
+                        let ip = address_of(&stream)?;
+                        let stream = acceptor.accept(stream).await.map_err(|e| e.to_string())?;
+                        let cert = certificate(stream.get_ref().1.peer_certificates())?;
+                        let wire = Wire::accept(stream, CLIP).await?;
+                        Session::start(computer, wire, cert, ip).await
                     };
-                    let cert = stream.get_ref().1.peer_certificates().map(<[_]>::to_vec);
-                    if let Ok(mut wire) = Wire::accept(stream).await {
-                        let _ = computer.hello(&mut wire, cert).await;
+                    if let Ok(Ok(session)) = timeout(HELLO_LIMIT, opening).await {
+                        session.run().await;
                     }
-                }));
+                });
             }
         })
     }
 
-    /// Connects to a paired computer and checks who answered.
+    /// Connects to a paired computer, checks who answered and starts syncing.
     pub async fn connect(&self, address: &str) -> Result<Peer> {
+        let session = self.dial(address).await?;
+        let peer = session.peer.clone();
+        tokio::spawn(session.run());
+        Ok(peer)
+    }
+
+    async fn dial(&self, address: &str) -> Result<Session<TlsStream<TcpStream>>> {
         let connecting = async {
             let stream = TcpStream::connect(address)
                 .await
                 .map_err(|_| "Could not reach the other computer")?;
+            let ip = address_of(&stream)?;
             let config = self.client_config().map_err(|e| e.to_string())?;
             // Required by TLS but not checked, since only the fingerprint counts.
             let name = ServerName::try_from("cliplilt.local").expect("a valid name");
@@ -71,44 +97,40 @@ impl Computer {
                 .connect(name, stream)
                 .await
                 .map_err(|_| "The other computer is not paired with this one")?;
-            let cert = stream.get_ref().1.peer_certificates().map(<[_]>::to_vec);
-            let mut wire = Wire::connect("/peer", stream).await?;
-            self.hello(&mut wire, cert).await
+            let cert = certificate(stream.get_ref().1.peer_certificates())?;
+            let wire = Wire::connect("/peer", stream, CLIP).await?;
+            Session::start(self.clone(), wire, cert, ip).await
         };
         timeout(HELLO_LIMIT, connecting)
             .await
             .unwrap_or_else(|_| Err("The other computer did not answer in time".into()))
     }
 
-    /// Both sides introduce themselves. The name in `hello` must fit the certificate.
-    async fn hello<S: AsyncRead + AsyncWrite + Unpin>(
-        &self,
-        wire: &mut Wire<S>,
-        cert: Option<Vec<CertificateDer<'static>>>,
-    ) -> Result<Peer> {
-        let result = async {
-            wire.send(json!({
-                "type": "hello",
-                "protocol": PROTOCOL,
-                "device_id": self.identity.id,
-                "name": self.identity.name,
+    /// Connects to every paired computer, and again whenever a connection is lost.
+    /// `find` turns a device ID into `ip:port`. Without an answer, the last known
+    /// address is tried on `port`. Never returns.
+    pub async fn stay_connected(&self, port: u16, find: impl Fn(&str) -> Option<String>) {
+        loop {
+            let paired = self.devices.computers().unwrap_or_default();
+            let missing = paired.into_iter().filter(|p| !self.sync.connected(&p.id));
+            join_all(missing.filter_map(|peer| {
+                let last_known = || {
+                    let ip: IpAddr = self.devices.address(&peer.id).ok()??.parse().ok()?;
+                    Some(SocketAddr::new(ip, port).to_string())
+                };
+                let address = find(&peer.id).or_else(last_known)?;
+                Some(async move {
+                    // An address can move to another paired computer.
+                    if let Ok(session) = self.dial(&address).await
+                        && session.peer.id == peer.id
+                    {
+                        tokio::spawn(session.run());
+                    }
+                })
             }))
-            .await?;
-            let hello = wire.receive("hello").await?;
-            check_protocol(&hello)?;
-            let cert = cert.as_deref().and_then(<[_]>::first);
-            let peer = cert.and_then(|c| known(&self.devices, c));
-            match peer {
-                Some(peer) if text(&hello, "device_id")? == peer.id => Ok(peer),
-                _ => Err("The other computer is not paired with this one".to_string()),
-            }
+            .await;
+            tokio::time::sleep(RETRY).await;
         }
-        .await;
-        match &result {
-            Ok(_) => wire.close().await,
-            Err(e) => wire.refuse(e).await,
-        }
-        result
     }
 
     /// Sessions are never resumed, because resuming would skip the fingerprint check
@@ -144,6 +166,140 @@ impl Computer {
 
 fn known(devices: &Devices, cert: &CertificateDer) -> Option<Peer> {
     devices.computer_with(&fingerprint(cert)).ok().flatten()
+}
+
+fn certificate(chain: Option<&[CertificateDer<'static>]>) -> Result<CertificateDer<'static>> {
+    let cert = chain.and_then(<[_]>::first).cloned();
+    cert.ok_or_else(|| "The other computer is not paired with this one".into())
+}
+
+/// A connection to a paired computer that has introduced itself.
+struct Session<S> {
+    computer: Computer,
+    wire: Wire<S>,
+    cert: CertificateDer<'static>,
+    peer: Peer,
+    local: watch::Receiver<Option<Arc<LocalClip>>>,
+    _link: Link,
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
+    /// Both sides introduce themselves. The ID in `hello` must fit the certificate.
+    async fn start(
+        computer: Computer,
+        mut wire: Wire<S>,
+        cert: CertificateDer<'static>,
+        ip: IpAddr,
+    ) -> Result<Self> {
+        // Before reading the counter, so no copy falls in between.
+        let local = computer.sync.local();
+        let hello = async {
+            wire.send(json!({
+                "type": "hello",
+                "protocol": PROTOCOL,
+                "device_id": computer.identity.id,
+                "name": computer.identity.name,
+                "counter": computer.sync.counter(),
+            }))
+            .await?;
+            let hello = wire.receive("hello").await?;
+            check_protocol(&hello)?;
+            match known(&computer.devices, &cert) {
+                Some(peer) if text(&hello, "device_id")? == peer.id => {
+                    computer.sync.catch_up(counter(&hello)?);
+                    Ok(peer)
+                }
+                _ => Err("The other computer is not paired with this one".to_string()),
+            }
+        }
+        .await;
+        match hello {
+            Ok(peer) => {
+                // Only a fallback for discovery, so it may fail.
+                let _ = computer.devices.set_address(&peer.id, ip);
+                Ok(Self {
+                    _link: computer.sync.link(&peer.id),
+                    computer,
+                    wire,
+                    cert,
+                    peer,
+                    local,
+                })
+            }
+            Err(e) => {
+                wire.refuse(&e).await;
+                Err(e)
+            }
+        }
+    }
+
+    /// Passes clips both ways until the connection or the pairing ends.
+    async fn run(self) {
+        let Self {
+            computer,
+            wire,
+            cert,
+            peer,
+            mut local,
+            _link,
+        } = self;
+        // Checked for every message, so removing a computer also ends its connection.
+        let paired = || known(&computer.devices, &cert).is_some_and(|p| p.id == peer.id);
+        let (mut sink, mut stream) = wire.split();
+
+        let sending = async {
+            let mut beat = tokio::time::interval(BEAT);
+            loop {
+                let message = tokio::select! {
+                    changed = local.changed() => {
+                        if changed.is_err() {
+                            return;
+                        }
+                        let Some(clip) = local.borrow_and_update().clone() else {
+                            continue;
+                        };
+                        let clip = json!({
+                            "type": "clip", "counter": clip.counter, "text": clip.text,
+                        });
+                        Message::text(clip.to_string())
+                    }
+                    _ = beat.tick() => Message::Ping(Default::default()),
+                };
+                if !paired() || sink.send(message).await.is_err() {
+                    return;
+                }
+            }
+        };
+        let receiving = async {
+            while let Ok(Some(Ok(message))) = timeout(SILENCE, stream.next()).await {
+                let clip = match decode(message) {
+                    Ok(None) => continue,
+                    Ok(Some(message)) => clip(&message),
+                    Err(_) => return,
+                };
+                let Some((counter, text)) = clip else {
+                    return;
+                };
+                if !paired() {
+                    return;
+                }
+                let (sync, peer) = (computer.sync.clone(), peer.clone());
+                // Clipboard calls can block on another app.
+                let _ =
+                    tokio::task::spawn_blocking(move || sync.receive(&peer, counter, text)).await;
+            }
+        };
+        tokio::select! {
+            _ = sending => {}
+            _ = receiving => {}
+        }
+    }
+}
+
+fn clip(message: &Value) -> Option<(u64, String)> {
+    let text = text(message, "text").ok()?;
+    let valid = message["type"] == "clip" && !text.is_empty() && text.len() <= MAX_BYTES;
+    valid.then_some((counter(message).ok()?, text.into()))
 }
 
 /// Accepts exactly the certificates saved while pairing. The signature checks
@@ -269,13 +425,33 @@ impl ServerCertVerifier for Pinned {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Identity;
+    use crate::sync::tests::TestClipboard;
+    use crate::wire::SMALL;
+    use crate::{ClipSync, History, Identity};
     use rustls::sign::{CertifiedKey, SingleCertAndKey};
 
     fn computer(name: &str) -> Computer {
-        let devices = Devices::open(":memory:".as_ref()).unwrap();
+        let devices = Arc::new(Devices::open(":memory:".as_ref()).unwrap());
+        let history = Arc::new(History::open(":memory:".as_ref()).unwrap());
+        let sync = ClipSync::new(
+            name,
+            Arc::new(TestClipboard::default()),
+            devices.clone(),
+            history,
+        )
+        .unwrap();
         let identity = Identity::generate(&devices.own_id().unwrap(), name).unwrap();
-        Computer::new(identity, Arc::new(devices))
+        Computer::new(identity, devices, sync)
+    }
+
+    async fn eventually(check: impl Fn() -> bool) -> bool {
+        for _ in 0..300 {
+            if check() {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        false
     }
 
     fn trust(computer: &Computer, other: &Computer) {
@@ -309,7 +485,7 @@ mod tests {
             .connect(name, stream)
             .await
         {
-            Ok(stream) => Wire::connect("/peer", stream).await.is_ok(),
+            Ok(stream) => Wire::connect("/peer", stream, SMALL).await.is_ok(),
             Err(_) => false,
         }
     }
@@ -352,8 +528,8 @@ mod tests {
         tokio::spawn(mac.serve_peers(listener).unwrap());
 
         for (protocol, id, expected) in [
-            (2, pc.identity.id.as_str(), "different ClipLilt versions"),
-            (1, "someone-else", "not paired"),
+            (1, pc.identity.id.as_str(), "different ClipLilt versions"),
+            (PROTOCOL, "someone-else", "not paired"),
         ] {
             let stream = TcpStream::connect(&address).await.unwrap();
             let name = ServerName::try_from("cliplilt.local").unwrap();
@@ -362,7 +538,7 @@ mod tests {
                 .connect(name, stream)
                 .await
                 .unwrap();
-            let mut wire = Wire::connect("/peer", stream).await.unwrap();
+            let mut wire = Wire::connect("/peer", stream, SMALL).await.unwrap();
             wire.receive("hello").await.unwrap();
             wire.send(json!({
                 "type": "hello", "protocol": protocol, "device_id": id, "name": "PC",
@@ -372,5 +548,37 @@ mod tests {
             let error = wire.receive("anything").await.unwrap_err();
             assert!(error.contains(expected), "{error}");
         }
+    }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn removing_a_computer_ends_its_connection() {
+        let (mac, pc) = (computer("Mac"), computer("PC"));
+        trust(&mac, &pc);
+        trust(&pc, &mac);
+        let (listener, address) = listen();
+        tokio::spawn(mac.serve_peers(listener).unwrap());
+        pc.connect(&address).await.unwrap();
+        assert!(eventually(|| mac.sync.connected(&pc.identity.id)).await);
+        // It lasts longer than the silence limit, because both sides keep pinging.
+        tokio::time::sleep(SILENCE + BEAT).await;
+        assert!(mac.sync.connected(&pc.identity.id) && pc.sync.connected(&mac.identity.id));
+
+        mac.devices.remove(&pc.identity.id).unwrap();
+        assert!(eventually(|| !mac.sync.connected(&pc.identity.id)).await);
+        assert!(eventually(|| !pc.sync.connected(&mac.identity.id)).await);
+        assert!(pc.connect(&address).await.is_err());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_computer_that_goes_silent_is_dropped() {
+        let (mac, pc) = (computer("Mac"), computer("PC"));
+        trust(&mac, &pc);
+        trust(&pc, &mac);
+        let (listener, address) = listen();
+        tokio::spawn(mac.serve_peers(listener).unwrap());
+        // Connected, but never running: like a computer that fell asleep.
+        let asleep = pc.dial(&address).await.unwrap();
+        assert!(eventually(|| mac.sync.connected(&pc.identity.id)).await);
+        assert!(eventually(|| !mac.sync.connected(&pc.identity.id)).await);
+        drop(asleep);
     }
 }

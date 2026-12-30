@@ -91,14 +91,16 @@ The newest copy wins, and a device never overwrites a clipboard with something o
 | Case | Rule |
 | --- | --- |
 | Two copies at nearly the same time | Each clip carries a counter that rises with every copy seen. The higher counter wins, and device ID breaks a tie. |
-| Echo loop | After writing a received clip, the app ignores the clipboard change it caused, matched by SHA-256. |
+| Echo loop | After writing a received clip, the app ignores the clipboard change it caused: the same text within 2 seconds is not a new copy. |
 | Device was offline | On reconnect, missed clips are not written to the clipboard or fetched. Sync resumes with the next copy. |
 | Password managers on Mac | Clips marked `org.nspasteboard.ConcealedType` are never read, stored or sent. |
-| Password managers on Windows | Clips that opt out through [Microsoft’s clipboard formats](https://learn.microsoft.com/en-in/windows/win32/dataxchg/clipboard-formats) are skipped too. |
+| Password managers on Windows | Clips that ask to be left alone through [Microsoft’s clipboard formats](https://learn.microsoft.com/en-in/windows/win32/dataxchg/clipboard-formats) are skipped too. |
 | Sync is paused | Nothing is read, sent or accepted on that device, and history saves nothing. Pause is remembered after a restart. |
-| Text over 1 MB, or not text | Ignored, with a note in the tray window. |
+| Text over 1 MB, or not text | Ignored without a message. |
+| A device was removed | Its open connection ends, and it is refused from then on. |
+| Three or more computers | Each pair is paired directly. A computer sends only its own copies and does not pass on others. |
 
-macOS has no clipboard change event, so the app checks the pasteboard’s change count every 250 ms and reads the text only when it moves. Windows sends an event through `AddClipboardFormatListener`.
+macOS has no clipboard change event, so the app checks the pasteboard’s change count every 250 ms and reads the text only when it moves. Windows does the same with its clipboard sequence number, so both systems share one tested code path. In a rapid burst some copies in between may be skipped, but the last one always arrives.
 
 ## API, data and repo
 
@@ -136,15 +138,17 @@ Before milestone 4, the iPhone endpoints used HTTP with the token in the path, s
 Messages are JSON. A device that speaks another protocol version is refused with a clear error.
 
 ```json
-{"type": "hello", "protocol": 1, "device_id": "…", "name": "…", "counter": 41}
-{"type": "clip", "id": "…", "origin": "…", "counter": 42, "sha256": "…", "text": "…", "created_at": "…"}
+{"type": "hello", "protocol": 2, "device_id": "…", "name": "…", "counter": 41}
+{"type": "clip", "counter": 42, "text": "…"}
 ```
+
+The connection already proves who sent a clip and that nothing changed on the way, so a clip needs no origin, ID or checksum. Both sides ping every 5 seconds and hang up after 15 seconds of silence. Lost connections are tried again every 3 seconds, at the address from discovery or else the last one that worked.
 
 ### Tables
 
 | Table | Columns |
 | --- | --- |
-| `devices` | id, name, kind, cert_fingerprint, token_hash, paired_at |
+| `devices` | id, name, kind, cert_fingerprint, token_hash, paired_at, address |
 | `clips` | id, source, text, copied_at. Repeated text is kept once, as the newest |
 | `settings` | key, value: this device’s ID, the highest counter seen, whether sync is paused |
 
@@ -164,7 +168,7 @@ cliplilt/
 
 ## Milestones
 
-Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 5, 3, 6. Milestone 4 comes early because it replaces plain HTTP, and milestone 5 comes before 3 because it needs no Windows PC. Windows gets history with milestone 3, when it starts reading its clipboard. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b.
+Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 5, 3, 6. Milestone 4 comes early because it replaces plain HTTP, and milestone 5 comes before 3 because it needs no Windows PC. Windows gets history and Pause with milestone 3, when it starts reading its clipboard. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b.
 
 | # | Build | Done when |
 | --- | --- | --- |

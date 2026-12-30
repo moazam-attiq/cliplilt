@@ -1,14 +1,17 @@
 //! Two computers finding each other over real mDNS on this machine.
 
+mod common;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use cliplilt_core::{Computer, Devices, Discovery, Identity};
+use common::{FakeClipboard, device_from};
 
 fn computer(id: &str, name: &str) -> Computer {
-    let devices = Devices::open(":memory:".as_ref()).unwrap();
+    let devices = Arc::new(Devices::open(":memory:".as_ref()).unwrap());
     let identity = Identity::generate(id, name).unwrap();
-    Computer::new(identity, Arc::new(devices))
+    device_from(identity, devices, FakeClipboard::default()).computer
 }
 
 fn names(discovery: &Discovery) -> Vec<String> {

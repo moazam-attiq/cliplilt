@@ -36,7 +36,6 @@
 
 <script src="common.js"></script>
 <script>
-  const reachable = {} // id -> true, false or undefined while checking
   let codeError = ''
 
   async function refresh() {
@@ -51,24 +50,15 @@
       make('span', f.name),
       make('button', 'Choose', () => { get('address').value = f.address; get('other-code').focus() }),
     ])
-    const paired = now.paired.map((p) => ({ ...p, reachable: reachable[p.id] }))
-    list('paired', paired.length ? paired : [null], (p) => {
+    list('paired', now.paired.length ? now.paired : [null], (p) => {
       if (!p) return [make('span', 'None yet')]
-      const state = p.reachable === undefined ? 'Checking…' : p.reachable ? 'Connected' : 'Not reachable'
+      const state = p.connected ? 'Connected' : 'Not connected'
       const button = confirmButton(make('button', 'Remove'), async () => {
         await invoke('remove', { id: p.id })
-        delete reachable[p.id]
         refresh()
       })
       return [make('span', p.name), make('span', state), button]
     })
-    return now.paired
-  }
-
-  async function checkAll() {
-    for (const { id } of await refresh()) {
-      invoke('check', { id }).then((ok) => { reachable[id] = ok; refresh() })
-    }
   }
 
   async function newCode() {
@@ -86,7 +76,7 @@
       const name = await invoke('pair_with', { address: get('address').value, code: get('other-code').value })
       get('form-status').textContent = `Paired with ${name}.`
       get('form').reset()
-      checkAll()
+      refresh()
     } catch (error) {
       get('form-status').textContent = error
     }
@@ -94,8 +84,6 @@
   }
 
   newCode()
-  checkAll()
   setInterval(refresh, 1000)
-  setInterval(checkAll, 5000)
 </script>
 </html>

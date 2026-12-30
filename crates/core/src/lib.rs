@@ -9,6 +9,7 @@ mod pairing;
 mod peer;
 mod server;
 mod setup;
+mod sync;
 mod wire;
 
 pub use certs::Root;
@@ -17,6 +18,7 @@ pub use discovery::{Discovery, Found};
 pub use history::{Clip, History};
 pub use identity::{Computer, Identity};
 pub use server::{MAX_BYTES, Server};
+pub use sync::ClipSync;
 
 /// The system clipboard, or a fake one in tests.
 pub trait Clipboard: Send + Sync + 'static {
