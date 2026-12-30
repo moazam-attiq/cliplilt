@@ -4,9 +4,7 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-Milestone 3: automatic sync between computers. The code is built and tested on this Mac against a simulated PC. The slowest of 16 copies took 0.33 seconds, and 100 rapid copies caused no echo. The Windows app compiles, passes every test and builds an installer in GitHub Actions (run 2, 30 December 2026). It has not been opened on a real PC, so `m3` is not tagged.
-
-Milestone 2 is on hold until a PC is available. The new Mac app is installed and the iPhone still works with it (confirmed 30 December 2026). GitHub Actions passes and builds the Windows installer, but the Windows app has not been opened on a real PC, so `m2` is not tagged.
+Milestone 3: automatic sync between computers. It works between a real Mac and a real Windows PC, with each copy arriving within a second (confirmed 30 December 2026). One part of its check is left: 100 rapid copies between the two real computers with no echo. That has only passed against a simulated PC, so `m3` is not tagged.
 
 ## Done
 
@@ -20,13 +18,14 @@ Milestone 2 is on hold until a PC is available. The new Mac app is installed and
 - Milestone 2b code: the Windows tray app, the pairing window and GitHub Actions. Its tests pass on Windows in GitHub Actions.
 - Milestone 5 on the Mac: history, search, copy, clear, pause and removing an iPhone all checked on a real Mac and iPhone (confirmed 30 December 2026, tag `m5`).
 - Both Shortcuts show the Mac's error messages (checked on a real iPhone with Pause, 30 December 2026). A removed iPhone had been refused silently.
+- Milestone 2: a real Mac and Windows PC pair with one code, reconnect after a restart, and stop syncing once one is removed (confirmed 30 December 2026, tag `m2`).
 - Milestone 3 code: sync rules in `sync.rs`, lasting connections, the Windows clipboard, and history and Pause on Windows.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-1. Install the new Mac build and check that the iPhone still works.
-2. When a PC is available, install the Windows build from GitHub Actions run 2 or later and check Milestones 2 and 3 together. Pair with one code, restart both, see that they connect. Copy on one and paste on the other within 1 second, both ways. Then remove one and see it refused. Then tag `m2` and `m3`.
+1. Make 100 rapid copies on the Mac with the PC connected. Both should end on the last one. Then tag `m3`.
+2. Plan Milestone 6, the release.
 
 ## Decisions
 

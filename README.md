@@ -2,7 +2,7 @@
 
 Copy text on one device and paste it on another, across Mac, Windows and iPhone, with no shared Apple Account and no cloud server.
 
-**Status:** early development. A Mac menu bar app moves text both ways between an iPhone and a Mac. Text also syncs by itself between a Mac and a Windows PC, but the Windows app is not tested on a real PC yet.
+**Status:** early development. A Mac menu bar app moves text both ways between an iPhone and a Mac. Text also syncs by itself between a Mac and a Windows PC.
 
 - [Blueprint](docs/BLUEPRINT.md): design, API, security and milestones
 - [Progress](docs/PROGRESS.md): what is done and what is next
