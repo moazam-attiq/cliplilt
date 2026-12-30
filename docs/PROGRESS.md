@@ -4,7 +4,7 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-Milestone 3: automatic sync between computers. The code is built and tested on this Mac against a simulated PC. The slowest of 16 copies took 0.33 seconds, and 100 rapid copies caused no echo. The Windows clipboard code only type-checks so far. It has not been run, because that needs a push to GitHub.
+Milestone 3: automatic sync between computers. The code is built and tested on this Mac against a simulated PC. The slowest of 16 copies took 0.33 seconds, and 100 rapid copies caused no echo. The Windows app compiles, passes every test and builds an installer in GitHub Actions (run 2, 30 December 2026). It has not been opened on a real PC, so `m3` is not tagged.
 
 Milestone 2 is on hold until a PC is available. The new Mac app is installed and the iPhone still works with it (confirmed 30 December 2026). GitHub Actions passes and builds the Windows installer, but the Windows app has not been opened on a real PC, so `m2` is not tagged.
 
@@ -25,9 +25,8 @@ Milestone 2 is on hold until a PC is available. The new Mac app is installed and
 
 ## Next
 
-1. Push after the user agrees, so GitHub Actions compiles and tests the Windows part.
-2. Install the new Mac build and check that the iPhone still works.
-3. When a PC is available, install the Windows build from GitHub Actions and check Milestones 2 and 3 together. Pair with one code, restart both, see that they connect. Copy on one and paste on the other within 1 second, both ways. Then remove one and see it refused. Then tag `m2` and `m3`.
+1. Install the new Mac build and check that the iPhone still works.
+2. When a PC is available, install the Windows build from GitHub Actions run 2 or later and check Milestones 2 and 3 together. Pair with one code, restart both, see that they connect. Copy on one and paste on the other within 1 second, both ways. Then remove one and see it refused. Then tag `m2` and `m3`.
 
 ## Decisions
 
