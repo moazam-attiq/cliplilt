@@ -23,12 +23,13 @@ The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no a
 - Milestone 2: a real Mac and Windows PC pair with one code, reconnect after a restart, and stop syncing once one is removed (confirmed 30 December 2026, tag `m2`).
 - Milestone 3: copies arrive within a second between a real Mac and Windows PC, and 100 rapid copies on the Mac left both on the last one, with no echo (confirmed 30 December 2026, tag `m3`).
 - Milestone 3 code: sync rules in `sync.rs`, lasting connections, the Windows clipboard, and history and Pause on Windows.
+- Safety check (31 December 2026): Claude read all the network, pairing and storage code. Two problems were found, fixed and tested: strangers could hold connections to the iPhone port open, and the root certificate did not rule out IP addresses. `cargo-audit` found no known vulnerabilities. Its three "unmaintained" notices are for Linux libraries that are in neither app.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-1. Do the safety check of the network and pairing code and the libraries.
-2. Push, then push the tag `v0.1.0`, which makes the draft release. `release.yml` has not run on GitHub yet.
+1. Push, then push the tag `v0.1.0`, which makes the draft release. `release.yml` has not run on GitHub yet.
+2. Set up the iPhone again from the draft release with a new root certificate, because the certificate settings changed.
 3. Test the draft release, then the user makes the repo public and publishes it.
 
 ## Decisions

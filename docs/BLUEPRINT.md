@@ -73,7 +73,8 @@ The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address 
 
 - Tokens are random, one per phone, sent in the `Authorization` header. The server stores only a hash.
 - Private keys that are kept live in the macOS Keychain and Windows Credential Manager. The server’s key exists only in memory.
-- The root certificate is limited to `.local` names, because a stolen key would otherwise let someone impersonate any site to the iPhone.
+- The iPhone server hangs up on anyone who sends no complete request within 5 seconds, so strangers cannot use up its connections.
+- The root certificate is limited to `.local` names and rules out all IP addresses, because a stolen key would otherwise let someone impersonate any site to the iPhone.
 - Clip text never appears in logs.
 
 ### Certificate settings
@@ -81,7 +82,7 @@ The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address 
 An iPhone Shortcut accepted these settings on 29 December 2026.
 
 - **Keys:** P-256 for both certificates.
-- **Root:** `CA:TRUE, pathlen:0`, with a critical name constraint that permits only `local`.
+- **Root:** `CA:TRUE, pathlen:0`, with a critical name constraint that permits only `local`. Since 31 December 2026 it also excludes every IPv4 and IPv6 address. An iPhone has not tried that version yet.
 - **Server:** the Mac’s `.local` name as the subject alternative name, with `serverAuth` usage.
 
 The tested certificates lasted 30 days. The app issues itself a new 1-year server certificate each time it starts, under a root that lasts 10 years.

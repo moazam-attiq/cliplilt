@@ -1,6 +1,7 @@
 use std::io;
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -16,6 +17,10 @@ use crate::{ClipSync, ClipboardError, Devices, Root};
 
 /// Limit for a pushed request body and for pulled text.
 pub const MAX_BYTES: usize = 1_000_000;
+
+/// How long a request's headers may take, or a connection may wait for the next
+/// one. Strangers can connect, so they must not be able to stay.
+pub(crate) const HEADER_LIMIT: Duration = Duration::from_secs(5);
 
 type Reply = (StatusCode, Value);
 
@@ -59,10 +64,10 @@ impl Server {
             .with_state(self.clone());
         Ok(async move {
             let config = RustlsConfig::from_config(Arc::new(config));
-            axum_server::from_tcp_rustls(listener, config)?
-                .http1_only()
-                .serve(routes.into_make_service())
-                .await
+            let mut server = axum_server::from_tcp_rustls(listener, config)?.http1_only();
+            let mut http = server.http_builder().http1();
+            http.header_read_timeout(HEADER_LIMIT);
+            server.serve(routes.into_make_service()).await
         })
     }
 

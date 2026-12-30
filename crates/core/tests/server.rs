@@ -2,10 +2,10 @@
 
 mod common;
 
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cliplilt_core::{MAX_BYTES, Root, Server};
 use common::{Device, FakeClipboard, device, device_with, pair, within};
@@ -108,13 +108,17 @@ fn eventually(check: impl Fn() -> bool) -> bool {
 }
 
 impl TestServer {
-    fn https(&self, request: &[u8]) -> (u16, String, Vec<u8>) {
+    fn connect(&self) -> StreamOwned<ClientConnection, TcpStream> {
         let stream = TcpStream::connect(self.addr).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
         let tls = ClientConnection::new(self.tls.clone(), HOST.try_into().unwrap()).unwrap();
-        send(StreamOwned::new(tls, stream), request)
+        StreamOwned::new(tls, stream)
+    }
+
+    fn https(&self, request: &[u8]) -> (u16, String, Vec<u8>) {
+        send(self.connect(), request)
     }
 
     fn setup_page(&self, code: &str) -> (u16, String) {
@@ -248,6 +252,31 @@ fn unknown_device_is_401() {
     let old = format!("/{}/pull", s.token);
     assert_eq!(s.request_as("", "GET", &old, "", b""), expected);
     assert_eq!(s.text().as_deref(), Some("secret"));
+}
+
+/// Otherwise anyone on the network could use up all connections.
+#[test]
+fn strangers_cannot_hold_connections_open() {
+    let s = start();
+    let started = Instant::now();
+    let unfinished = [
+        "",
+        "GET /ping HTTP/1.1\r\nHost: x\r\n",
+        "GET /ping HTTP/1.1\r\nHost: x\r\n\r\n",
+        "POST /push HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\n",
+    ];
+    let mut open = unfinished.map(|request| {
+        let mut stream = s.connect();
+        stream.write_all(request.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        stream
+    });
+    for (stream, request) in open.iter_mut().zip(unfinished) {
+        let ended = stream.read_to_end(&mut Vec::new());
+        let still_open = ended.is_err_and(|e| e.kind() == ErrorKind::WouldBlock);
+        assert!(!still_open, "{request:?}");
+    }
+    assert!(started.elapsed() < Duration::from_secs(9));
 }
 
 #[test]

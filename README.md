@@ -65,7 +65,7 @@ Everything you copy as text on one computer goes to every computer paired with i
 - **Text on the network is encrypted.** Computers use TLS 1.3 and check each other's certificate. The iPhone uses HTTPS with a certificate your Mac creates.
 - **Only paired devices get in.** A pairing code lasts 2 minutes or 3 tries and never crosses the network. Each iPhone has its own token, and the Mac stores only its hash.
 - **Removing a device cuts it off.** You do this in **History and Devices…** or **Pair a Computer…**, and the others keep working.
-- **The iPhone's trust is limited.** Your Mac's certificate can only vouch for `.local` names, so it can't be used to imitate a website.
+- **The iPhone's trust is limited.** Your Mac's certificate can only vouch for `.local` names, never for a website or an IP address.
 - **Hidden passwords are skipped.** ClipLilt ignores copies that password managers mark as private.
 
 **What it does not protect**
@@ -73,6 +73,7 @@ Everything you copy as text on one computer goes to every computer paired with i
 - **Unmarked passwords.** One copied from an ordinary app or web page is synced and saved like any other text.
 - **History on the disk.** It isn't encrypted, so anyone who can open your files can read it. Turn on FileVault or BitLocker, and use **Clear History** when you need to.
 - **A lost or infected device.** It can read what you copy until you remove it.
+- **Your computer's name.** Everyone on the same network can see it, and that ClipLilt is running. They can't connect without pairing.
 - **The iPhone's token.** It is saved inside your two Shortcuts, which iCloud may sync to your other Apple devices. Never share those copies.
 
 The pairing code relies on the [`spake2`](https://docs.rs/crate/spake2/latest) library, which has had no independent security audit. ClipLilt hasn't had one either.

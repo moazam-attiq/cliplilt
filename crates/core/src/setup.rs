@@ -14,7 +14,7 @@ use axum::routing::get;
 use axum_server::Handle;
 use subtle::ConstantTimeEq;
 
-use crate::server::{Server, error, respond};
+use crate::server::{HEADER_LIMIT, Server, error, respond};
 
 pub(crate) struct Setup {
     code: String,
@@ -47,7 +47,9 @@ impl Server {
                 .route("/setup", get(certificate_page))
                 .route("/setup/root.cer", get(root_certificate))
                 .with_state(server.clone());
-            if let Ok(serving) = axum_server::from_tcp(listener) {
+            if let Ok(mut serving) = axum_server::from_tcp(listener) {
+                let mut builder = serving.http_builder().http1();
+                builder.header_read_timeout(HEADER_LIMIT);
                 let serving = serving
                     .handle(http.clone())
                     .serve(pages.into_make_service());

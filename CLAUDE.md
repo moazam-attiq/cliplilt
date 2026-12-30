@@ -19,7 +19,7 @@ Read first, in full:
 ## Git
 
 - Work on `main` in small commits, each one building and passing its tests.
-- This is a personal project under the GitHub account `moazam-attiq`, not the company account. Before the first commit, show the `user.name` and `user.email` git would use and wait for an OK. Change them with `git config --local` only.
+- This is a personal project under the GitHub account `moazam-attiq`. Before the first commit, show the `user.name` and `user.email` git would use and wait for an OK. Change them with `git config --local` only.
 - Do not create a GitHub repo, add a remote, push or publish a release unless asked.
 - Tag a milestone (`m1`, `m2` and so on) only after its "Done when" check is confirmed by the user.
 

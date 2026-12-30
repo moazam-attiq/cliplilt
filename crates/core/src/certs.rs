@@ -4,8 +4,8 @@ use std::error::Error;
 use std::sync::Arc;
 
 use rcgen::{
-    BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, GeneralSubtree, IsCa,
-    Issuer, KeyPair, KeyUsagePurpose, NameConstraints,
+    BasicConstraints, CertificateParams, CidrSubnet, DnType, ExtendedKeyUsagePurpose,
+    GeneralSubtree, IsCa, Issuer, KeyPair, KeyUsagePurpose, NameConstraints,
 };
 use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject;
@@ -94,7 +94,11 @@ fn root_params() -> CertificateParams {
     params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     params.name_constraints = Some(NameConstraints {
         permitted_subtrees: vec![GeneralSubtree::DnsName("local".into())],
-        excluded_subtrees: vec![],
+        // A limit on names says nothing about addresses, so all of those are ruled out.
+        excluded_subtrees: vec![
+            GeneralSubtree::IpAddress(CidrSubnet::V4([0; 4], [0; 4])),
+            GeneralSubtree::IpAddress(CidrSubnet::V6([0; 16], [0; 16])),
+        ],
     });
     set_validity(&mut params, 3650);
     params
@@ -136,6 +140,9 @@ mod tests {
         assert!(!accepts(&root, "my-mac.local", "other.local"));
         assert!(!accepts(&root, "example.com", "example.com"));
         assert!(!accepts(&root, "local.example.com", "local.example.com"));
+        for address in ["1.1.1.1", "192.168.1.1", "::1", "2606:4700::1111"] {
+            assert!(!accepts(&root, address, address), "{address}");
+        }
     }
 
     #[test]
@@ -174,6 +181,8 @@ mod tests {
         };
         assert!(verify("my-mac.local"));
         assert!(!verify("example.com"));
+        assert!(!verify("1.1.1.1"));
+        assert!(!verify("::1"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
