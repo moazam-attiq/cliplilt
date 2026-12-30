@@ -19,13 +19,13 @@ Milestone 2 is on hold until a PC is available. The new Mac app is installed and
 - Milestone 2a: code pairing, trusted computers and the mutual TLS `/peer` connection, in `crates/core`. Tested between two devices on one Mac.
 - Milestone 2b code: the Windows tray app, the pairing window and GitHub Actions. Its tests pass on Windows in GitHub Actions.
 - Milestone 5 on the Mac: history, search, copy, clear, pause and removing an iPhone all checked on a real Mac and iPhone (confirmed 30 December 2026, tag `m5`).
+- Both Shortcuts show the Mac's error messages (checked on a real iPhone with Pause, 30 December 2026). A removed iPhone had been refused silently.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-1. Add the error steps from `shortcuts/README.md` to both Shortcuts on the iPhone and check that a refusal shows a message. A removed iPhone was refused, but the Shortcuts showed nothing. The new steps have not been tried on a phone yet.
-2. When a PC is available, install the Windows build from GitHub Actions. Pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
-3. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
+1. When a PC is available, install the Windows build from GitHub Actions. Pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
+2. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
 
 ## Decisions
 
