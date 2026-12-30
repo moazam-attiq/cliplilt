@@ -4,7 +4,7 @@ Updated 30 December 2026.
 
 ## Current milestone
 
-Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Windows app and pairing screens, has not started.
+Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Windows app and pairing screens, is built. The Mac side is tested against a simulated PC. Nothing has been compiled or run on Windows yet, because that needs the first push to GitHub.
 
 ## Done
 
@@ -18,9 +18,11 @@ Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Wind
 
 ## Next
 
-1. Plan 2b and agree it: the Windows tray app, pairing screens on both computers, finding devices by name with mDNS, and keeping each computer's key in the Keychain or Credential Manager.
-2. In 2b, `Computer` and `Server` must share one device list. Port 8766 serves both iPhone setup and computer pairing, so only one can be open at a time.
-3. Install the next build on the Mac. It upgrades the device table and should keep the paired iPhone. A test covers this, but check it on the real data.
+1. Sign in to GitHub as `moazam-attiq` on the Mac, then push after the user agrees. The saved login was refused on 30 December 2026.
+2. Fix whatever GitHub Actions finds on Windows, then install its build on the PC.
+3. Install the new Mac build, after backing up `cliplilt.sqlite`. It upgrades the device table and should keep the paired iPhone.
+4. Check on real computers: pair with one code, restart both, see that they connect, then remove one and see it refused. Then tag `m2`.
+5. For Milestone 3: a computer paired by typed address is found again only through mDNS, so networks that block mDNS need its address remembered.
 
 ## Decisions
 
@@ -44,6 +46,10 @@ Milestone 2. Part 2a, the pairing code and its tests, is done. Part 2b, the Wind
 - A pairing try counts when the exchange starts. The swapped details are authenticated, not encrypted. Milestone 2 is split into 2a and 2b.
 - `hello` has no `counter` yet. It arrives with the sync rules in Milestone 3.
 - The device table is now version 1: text IDs, and either a token hash or a certificate fingerprint. `paused` and `last_seen` wait until something uses them.
+- The Windows app has no iPhone setup and no Pause, since it does not read the clipboard until Milestone 3.
+- The pairing window has a Remove button now. Milestone 5 adds removing phones.
+- Computers are found with `mdns-sd`, which its authors call beta. Typing an IP address also works.
+- CI pins Rust 1.100.1, so a new Rust release cannot break it. The discovery test is skipped there.
 
 ## Notes
 

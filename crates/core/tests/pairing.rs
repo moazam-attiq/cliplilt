@@ -23,7 +23,7 @@ struct Device {
 
 fn device(name: &str) -> Device {
     let devices = Arc::new(Devices::open(Path::new(":memory:")).unwrap());
-    let identity = Identity::generate(name).unwrap();
+    let identity = Identity::generate(&devices.own_id().unwrap(), name).unwrap();
     Device {
         computer: Computer::new(identity, devices.clone()),
         devices,
@@ -110,8 +110,9 @@ async fn trust_survives_reopening_the_database() {
     let _ = std::fs::remove_file(&path);
     let pc = device("PC");
     let devices = Arc::new(Devices::open(&path).unwrap());
+    let identity = Identity::generate(&devices.own_id().unwrap(), "Mac").unwrap();
     let mac = Device {
-        computer: Computer::new(Identity::generate("Mac").unwrap(), devices.clone()),
+        computer: Computer::new(identity, devices.clone()),
         devices,
     };
     pair(&mac, &pc).await;

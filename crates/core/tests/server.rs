@@ -47,7 +47,7 @@ fn start_with(clipboard: FakeClipboard) -> TestServer {
     let clipboard = Arc::new(clipboard);
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
-    let devices = Devices::open(":memory:".as_ref()).unwrap();
+    let devices = Arc::new(Devices::open(":memory:".as_ref()).unwrap());
     let root = Root::generate().unwrap();
     let server = Server::new(HOST, addr.port(), root, devices, clipboard.clone());
     run(server.serve(listener).unwrap());

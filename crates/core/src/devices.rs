@@ -26,6 +26,21 @@ impl Devices {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// This device's own ID, made once and then kept.
+    pub fn own_id(&self) -> Result<String> {
+        let db = self.db();
+        db.execute(
+            "INSERT OR IGNORE INTO settings (key, value)
+             VALUES ('device_id', lower(hex(randomblob(16))))",
+            (),
+        )?;
+        db.query_row(
+            "SELECT value FROM settings WHERE key = 'device_id'",
+            (),
+            |row| row.get(0),
+        )
+    }
+
     pub(crate) fn add_phone(&self, token: &str) -> Result<()> {
         self.db().execute(
             "INSERT INTO devices (id, name, kind, token_hash)
@@ -115,6 +130,7 @@ fn upgrade(db: &mut Connection) -> Result<()> {
                 SELECT lower(hex(randomblob(16))), name, kind, token_hash, paired_at
                 FROM old_devices;
             DROP TABLE old_devices;
+            CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
             PRAGMA user_version = 1;",
         )?;
     }
@@ -146,6 +162,7 @@ mod tests {
 
         let file = std::fs::read(&path).unwrap();
         assert!(!file.windows(12).any(|w| w == b"secret-token"));
+        drop(devices); // Windows cannot delete an open file.
         std::fs::remove_file(&path).unwrap();
     }
 
@@ -168,11 +185,15 @@ mod tests {
         old.execute(insert, params![hash("old-token")]).unwrap();
         drop(old);
 
+        let mut ids = vec![];
         for _ in 0..2 {
             let devices = Devices::open(&path).unwrap();
+            ids.push(devices.own_id().unwrap());
             assert!(devices.knows("old-token").unwrap());
             assert_eq!(devices.computers().unwrap(), []);
         }
+        assert_eq!(ids[0].len(), 32);
+        assert_eq!(ids[0], ids[1], "this device keeps its ID");
         std::fs::remove_file(&path).unwrap();
     }
 

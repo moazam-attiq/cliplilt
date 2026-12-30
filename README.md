@@ -2,7 +2,7 @@
 
 Copy text on one device and paste it on another, across Mac, Windows and iPhone, with no shared Apple Account and no cloud server.
 
-**Status:** early development. A Mac menu bar app moves text both ways between an iPhone and a Mac. Windows is next.
+**Status:** early development. A Mac menu bar app moves text both ways between an iPhone and a Mac. A Windows tray app can be built and is not tested on a real PC yet. Syncing text between Mac and Windows comes next.
 
 - [Blueprint](docs/BLUEPRINT.md): design, API, security and milestones
 - [Progress](docs/PROGRESS.md): what is done and what is next
@@ -19,6 +19,12 @@ The app is written to `target/release/bundle/macos/ClipLilt.app`. Move it to App
 
 Traffic is HTTPS, using a certificate your Mac creates and your iPhone trusts. That certificate can only vouch for `.local` names. Each iPhone has its own token, which gives access to your clipboard, so do not share it.
 
+## Windows and pairing
+
+GitHub Actions builds the Windows installer on each push to `main`. Download it from the run's **ClipLilt-Windows** artifact. It isn't signed, so Windows warns before running it.
+
+To connect two computers, choose **Pair a Computer…** on both, then type one computer's 8-digit code on the other. The code is protected with the `spake2` library, which has had no independent security audit.
+
 ## Run the checks
 
 ```bash
@@ -27,6 +33,6 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Debug builds use ports 18765 and 18766 and their own data, so they can run next to the installed app.
+Debug builds use ports 18765 to 18767 and their own data, so they can run next to the installed app.
 
 The original Python server is in [prototype](prototype/cliplilt_server.py). It uses plain HTTP and the old addresses, so it no longer works with the current Shortcuts.

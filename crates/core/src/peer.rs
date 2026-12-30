@@ -274,7 +274,8 @@ mod tests {
 
     fn computer(name: &str) -> Computer {
         let devices = Devices::open(":memory:".as_ref()).unwrap();
-        Computer::new(Identity::generate(name).unwrap(), Arc::new(devices))
+        let identity = Identity::generate(&devices.own_id().unwrap(), name).unwrap();
+        Computer::new(identity, Arc::new(devices))
     }
 
     fn trust(computer: &Computer, other: &Computer) {

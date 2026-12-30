@@ -39,14 +39,14 @@ impl Server {
         host: &str,
         port: u16,
         root: Root,
-        devices: Devices,
+        devices: Arc<Devices>,
         clipboard: Arc<dyn Clipboard>,
     ) -> Self {
         Self {
             host: host.into(),
             address: format!("https://{host}:{port}").into(),
             root: root.into(),
-            devices: devices.into(),
+            devices,
             setup: Arc::default(),
             clipboard,
             paused: Arc::default(),

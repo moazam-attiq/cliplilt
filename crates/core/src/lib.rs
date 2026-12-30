@@ -2,6 +2,7 @@
 
 mod certs;
 mod devices;
+mod discovery;
 mod identity;
 mod pairing;
 mod peer;
@@ -11,6 +12,7 @@ mod wire;
 
 pub use certs::Root;
 pub use devices::{Devices, Peer};
+pub use discovery::{Discovery, Found};
 pub use identity::{Computer, Identity};
 pub use server::{MAX_BYTES, Server};
 

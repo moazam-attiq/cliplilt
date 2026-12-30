@@ -1,4 +1,5 @@
 //! The real Mac clipboard.
+#![cfg(target_os = "macos")]
 
 use std::sync::Mutex;
 

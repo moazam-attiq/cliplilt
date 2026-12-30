@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Pair a Computer</title>
+<style>
+  :root { color-scheme: light dark }
+  body { font: 14px/1.45 -apple-system, "Segoe UI", sans-serif; margin: 24px; cursor: default }
+  h1 { font-size: 15px; margin: 0 0 4px }
+  p { margin: 0 0 10px }
+  section { margin-bottom: 26px }
+  #code { font: 600 34px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 2px; margin: 8px 0 }
+  button, input { font: inherit; padding: 5px 10px }
+  label { display: block; margin-bottom: 10px }
+  input { display: block; box-sizing: border-box; width: 100%; margin-top: 3px }
+  ul { list-style: none; margin: 0 0 10px; padding: 0 }
+  li { display: flex; align-items: center; gap: 10px; padding: 4px 0 }
+  li span:first-child { flex: 1; overflow-wrap: anywhere }
+  [role=status] { min-height: 1.45em }
+</style>
+
+<section aria-labelledby="show">
+  <h1 id="show">Show a code</h1>
+  <p>On the other computer, open Pair a Computer, choose <b id="name"></b> and type this code.</p>
+  <div id="code"></div>
+  <p id="code-status" role="status"></p>
+  <button id="new-code">New Code</button>
+</section>
+
+<section aria-labelledby="enter">
+  <h1 id="enter">Or type the other computer's code</h1>
+  <p id="searching"></p>
+  <ul id="found"></ul>
+  <form id="form">
+    <label>Computer <input id="address" placeholder="Choose above, or type its IP address" autocomplete="off"></label>
+    <label>Code <input id="other-code" inputmode="numeric" maxlength="12" autocomplete="off"></label>
+    <button id="submit">Pair</button>
+  </form>
+  <p id="form-status" role="status"></p>
+</section>
+
+<section aria-labelledby="paired-title">
+  <h1 id="paired-title">Paired computers</h1>
+  <ul id="paired"></ul>
+</section>
+
+<script>
+  const { invoke } = window.__TAURI__.core
+  const get = (id) => document.getElementById(id)
+  const reachable = {} // id -> true, false or undefined while checking
+  let codeError = ''
+  let shown = {}
+
+  // Redraws a list only when it changed, so buttons keep their focus.
+  // Names come from other computers, so they are only ever set as text.
+  function list(id, items, row) {
+    const key = JSON.stringify(items)
+    if (shown[id] === key) return
+    shown[id] = key
+    get(id).replaceChildren(...items.map((item) => {
+      const li = document.createElement('li')
+      li.append(...row(item))
+      return li
+    }))
+  }
+
+  function make(tag, text, onclick) {
+    const element = document.createElement(tag)
+    element.textContent = text
+    if (onclick) element.onclick = onclick
+    return element
+  }
+
+  async function refresh() {
+    const now = await invoke('overview')
+    get('name').textContent = now.name
+    get('code').textContent = now.code ? `${now.code.slice(0, 4)} ${now.code.slice(4)}` : ''
+    get('code-status').textContent = codeError || now.message || 'Works once, for 2 minutes.'
+    get('searching').textContent = !now.searching
+      ? "Can't search this network. Type the other computer's IP address."
+      : now.found.length ? 'Found on this network:' : 'Looking for computers with ClipLilt open…'
+    list('found', now.found, (f) => [
+      make('span', f.name),
+      make('button', 'Choose', () => { get('address').value = f.address; get('other-code').focus() }),
+    ])
+    const paired = now.paired.map((p) => ({ ...p, reachable: reachable[p.id] }))
+    list('paired', paired.length ? paired : [null], (p) => {
+      if (!p) return [make('span', 'None yet')]
+      const state = p.reachable === undefined ? 'Checking…' : p.reachable ? 'Connected' : 'Not reachable'
+      const button = make('button', 'Remove', async () => {
+        if (button.textContent === 'Remove') { button.textContent = 'Really remove?'; return }
+        await invoke('remove', { id: p.id })
+        delete reachable[p.id]
+        refresh()
+      })
+      return [make('span', p.name), make('span', state), button]
+    })
+    return now.paired
+  }
+
+  async function checkAll() {
+    for (const { id } of await refresh()) {
+      invoke('check', { id }).then((ok) => { reachable[id] = ok; refresh() })
+    }
+  }
+
+  async function newCode() {
+    codeError = ''
+    try { await invoke('new_code') } catch (error) { codeError = error }
+    refresh()
+  }
+
+  get('new-code').onclick = newCode
+  get('form').onsubmit = async (event) => {
+    event.preventDefault()
+    get('submit').disabled = true
+    get('form-status').textContent = 'Pairing…'
+    try {
+      const name = await invoke('pair_with', { address: get('address').value, code: get('other-code').value })
+      get('form-status').textContent = `Paired with ${name}.`
+      get('form').reset()
+      checkAll()
+    } catch (error) {
+      get('form-status').textContent = error
+    }
+    get('submit').disabled = false
+  }
+
+  newCode()
+  checkAll()
+  setInterval(refresh, 1000)
+  setInterval(checkAll, 5000)
+</script>
+</html>

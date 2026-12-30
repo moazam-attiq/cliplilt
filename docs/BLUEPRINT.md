@@ -54,7 +54,7 @@ Every device is paired once and gets its own credential, so removing one never a
 ### Computer to computer
 
 1. Device A shows an 8-digit code that expires after 2 minutes or 3 tries. A try counts as soon as the exchange starts, so leaving early does not give a free guess. Someone on the same Wi-Fi can use up a code, and then you need a new one.
-2. You type it on device B. Both sides run SPAKE2, a protocol [designed for this kind of code pairing](https://docs.rs/crate/spake2/latest), so the code never crosses the network.
+2. You choose A on device B, or type its IP address, and enter the code. Both sides run SPAKE2, a protocol [designed for this kind of code pairing](https://docs.rs/crate/spake2/latest), so the code never crosses the network.
 3. They swap names and certificate fingerprints, each protected against changes by an HMAC made from the SPAKE2 key, and save each other as trusted. These details are not secret, so they are not encrypted.
 4. Every later connection is mutual TLS 1.3 and is refused unless the fingerprint matches. Sessions are never resumed, so an unpaired device cannot slip back in.
 
@@ -114,7 +114,7 @@ The iPhone API keeps the prototype’s request and response shapes. Only the add
 | `/pair` (WebSocket) | 8766, HTTP | Computers | SPAKE2 exchange while pairing |
 | `/peer` (WebSocket) | 8767, mutual TLS | Computers | Live clip exchange |
 
-Port 8766 is closed except while a pairing screen is open.
+Port 8766 is closed except while a pairing screen is open. iPhone setup and computer pairing share it, so only one of them can be open at a time.
 
 Errors return `{"ok": false, "error": "…"}`:
 

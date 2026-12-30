@@ -1,8 +1,10 @@
 //! Who this computer is: its ID, name, private key and certificate.
 
+use std::error::Error;
 use std::sync::Arc;
 
 use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair};
+use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use sha2::{Digest, Sha256};
 
@@ -11,6 +13,7 @@ use crate::Devices;
 pub(crate) const MAX_NAME: usize = 64;
 
 pub struct Identity {
+    secret_pem: String,
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) cert: CertificateDer<'static>,
@@ -18,18 +21,30 @@ pub struct Identity {
 }
 
 impl Identity {
-    pub fn generate(name: &str) -> Result<Self, Box<dyn std::error::Error>> {
+    /// Makes a new key and certificate. `id` comes from `Devices::own_id`.
+    pub fn generate(id: &str, name: &str) -> Result<Self, Box<dyn Error>> {
         let key = KeyPair::generate()?; // P-256
         let mut params = CertificateParams::default();
         params.distinguished_name = DistinguishedName::new();
         params
             .distinguished_name
             .push(DnType::CommonName, "ClipLilt Computer");
+        let cert = params.self_signed(&key)?;
+        Self::from_secret_pem(&(key.serialize_pem() + &cert.pem()), id, name)
+    }
+
+    /// The private key and certificate. Store it only in the system's keychain.
+    pub fn secret_pem(&self) -> &str {
+        &self.secret_pem
+    }
+
+    pub fn from_secret_pem(pem: &str, id: &str, name: &str) -> Result<Self, Box<dyn Error>> {
         Ok(Self {
-            id: crate::random_secret()?,
+            secret_pem: pem.into(),
+            id: id.into(),
             name: name.chars().take(MAX_NAME).collect(),
-            cert: params.self_signed(&key)?.der().clone(),
-            key: key.serialize_der().into(),
+            cert: CertificateDer::from_pem_slice(pem.as_bytes())?,
+            key: PrivatePkcs8KeyDer::from_pem_slice(pem.as_bytes())?,
         })
     }
 }
@@ -52,5 +67,21 @@ impl Computer {
             identity: identity.into(),
             devices,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_identity_is_the_same_and_fits_windows_credential_manager() {
+        let made = Identity::generate("id", "PC").unwrap();
+        let loaded = Identity::from_secret_pem(made.secret_pem(), "id", "PC").unwrap();
+        assert_eq!(fingerprint(&loaded.cert), fingerprint(&made.cert));
+        assert_eq!(loaded.key, made.key);
+        assert!(Identity::from_secret_pem("nonsense", "id", "PC").is_err());
+        // Credential Manager holds 2,560 bytes and stores text as UTF-16.
+        assert!(made.secret_pem().encode_utf16().count() * 2 <= 2560);
     }
 }
