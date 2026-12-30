@@ -173,7 +173,7 @@ Each milestone ends with something usable, so the project can stop at any point 
 | 2 | Windows tray app and computer pairing | Mac and Windows trust each other after one code, and an unpaired device is refused |
 | 3 | Automatic sync between Mac and Windows | Copy on one, paste on the other within 1 second, with no echo loop in 100 rapid copies |
 | 4 | iPhone QR setup, HTTPS and per-device tokens | An iPhone gets its certificate, address and token from the QR codes, both Shortcuts work over HTTPS, and plain HTTP is switched off. **Done 29 Dec 2026.** |
-| 5 | History, pause and unpair screens | Search finds a clip, and an unpaired iPhone gets a 401 |
+| 5 | History, pause and unpair screens | Search finds a clip, and an unpaired iPhone gets a 401. **Done on the Mac 30 Dec 2026.** |
 | 6 | Release, ready-made Shortcut links and portfolio page | A stranger can understand it from the README, install it from GitHub Releases and add both Shortcuts from the setup page |
 
 Milestone 1 still uses plain HTTP and the URL token, so keep it on trusted Wi-Fi until milestone 4.
