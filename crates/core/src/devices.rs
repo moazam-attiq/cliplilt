@@ -1,47 +1,124 @@
 //! Paired devices, kept in SQLite. Only a hash of each token is stored.
 
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use rusqlite::{Connection, Result, params};
+use rusqlite::{Connection, OptionalExtension, Result, Row, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 
 pub struct Devices(Mutex<Connection>);
 
+/// A paired computer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Peer {
+    pub id: String,
+    pub name: String,
+}
+
 impl Devices {
     pub fn open(path: &Path) -> Result<Self> {
-        let db = Connection::open(path)?;
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS devices (
-                id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                kind TEXT NOT NULL,
-                token_hash BLOB NOT NULL UNIQUE,
-                paired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )",
-            (),
-        )?;
+        let mut db = Connection::open(path)?;
+        upgrade(&mut db)?;
         Ok(Self(Mutex::new(db)))
     }
 
+    fn db(&self) -> MutexGuard<'_, Connection> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(crate) fn add_phone(&self, token: &str) -> Result<()> {
-        let db = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        db.execute(
-            "INSERT INTO devices (name, kind, token_hash) VALUES ('iPhone', 'phone', ?1)",
+        self.db().execute(
+            "INSERT INTO devices (id, name, kind, token_hash)
+             VALUES (lower(hex(randomblob(16))), 'iPhone', 'phone', ?1)",
             params![hash(token)],
         )?;
         Ok(())
     }
 
+    /// Trusts a computer. Pairing the same one again replaces its old entry.
+    pub(crate) fn add_computer(&self, peer: &Peer, fingerprint: &str) -> Result<()> {
+        let mut db = self.db();
+        let change = db.transaction()?;
+        change.execute(
+            "DELETE FROM devices WHERE kind = 'computer' AND (id = ?1 OR cert_fingerprint = ?2)",
+            params![peer.id, fingerprint],
+        )?;
+        change.execute(
+            "INSERT INTO devices (id, name, kind, cert_fingerprint)
+             VALUES (?1, ?2, 'computer', ?3)",
+            params![peer.id, peer.name, fingerprint],
+        )?;
+        change.commit()
+    }
+
+    /// The paired computer that owns this certificate, if any.
+    pub(crate) fn computer_with(&self, fingerprint: &str) -> Result<Option<Peer>> {
+        self.db()
+            .query_row(
+                "SELECT id, name FROM devices WHERE cert_fingerprint = ?1",
+                params![fingerprint],
+                peer_from_row,
+            )
+            .optional()
+    }
+
+    pub fn computers(&self) -> Result<Vec<Peer>> {
+        let db = self.db();
+        let mut query =
+            db.prepare("SELECT id, name FROM devices WHERE kind = 'computer' ORDER BY name")?;
+        query.query_map((), peer_from_row)?.collect()
+    }
+
+    /// Unpairs a device, which is then refused.
+    pub fn remove(&self, id: &str) -> Result<()> {
+        self.db()
+            .execute("DELETE FROM devices WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     /// Looks the token up by its hash, so timing reveals nothing useful about a real token.
     pub(crate) fn knows(&self, token: &str) -> Result<bool> {
-        let db = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        db.query_row(
+        self.db().query_row(
             "SELECT EXISTS (SELECT 1 FROM devices WHERE token_hash = ?1)",
             params![hash(token)],
             |row| row.get(0),
         )
     }
+}
+
+fn peer_from_row(row: &Row) -> Result<Peer> {
+    Ok(Peer {
+        id: row.get(0)?,
+        name: row.get(1)?,
+    })
+}
+
+/// Milestone 4 stored phones only. Version 1 of the table also holds computers.
+fn upgrade(db: &mut Connection) -> Result<()> {
+    let change = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let version: i64 = change.query_row("PRAGMA user_version", (), |row| row.get(0))?;
+    if version == 0 {
+        change.execute_batch(
+            "CREATE TABLE IF NOT EXISTS devices (
+                id INTEGER PRIMARY KEY, name TEXT, kind TEXT, token_hash BLOB, paired_at TEXT
+            );
+            ALTER TABLE devices RENAME TO old_devices;
+            CREATE TABLE devices (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                token_hash BLOB UNIQUE,
+                cert_fingerprint TEXT UNIQUE,
+                paired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO devices (id, name, kind, token_hash, paired_at)
+                SELECT lower(hex(randomblob(16))), name, kind, token_hash, paired_at
+                FROM old_devices;
+            DROP TABLE old_devices;
+            PRAGMA user_version = 1;",
+        )?;
+    }
+    change.commit()
 }
 
 /// Tokens are 192 random bits, so a plain hash cannot be reversed by guessing.
@@ -70,5 +147,51 @@ mod tests {
         let file = std::fs::read(&path).unwrap();
         assert!(!file.windows(12).any(|w| w == b"secret-token"));
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_phone_paired_in_milestone_4_stays_paired() {
+        let path = std::env::temp_dir().join(format!("cliplilt-old-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch(
+            "CREATE TABLE devices (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                token_hash BLOB NOT NULL UNIQUE,
+                paired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )",
+        )
+        .unwrap();
+        let insert = "INSERT INTO devices (name, kind, token_hash) VALUES ('iPhone', 'phone', ?1)";
+        old.execute(insert, params![hash("old-token")]).unwrap();
+        drop(old);
+
+        for _ in 0..2 {
+            let devices = Devices::open(&path).unwrap();
+            assert!(devices.knows("old-token").unwrap());
+            assert_eq!(devices.computers().unwrap(), []);
+        }
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn pairing_again_replaces_the_old_entry() {
+        let devices = Devices::open(":memory:".as_ref()).unwrap();
+        let peer = |name: &str| Peer {
+            id: "pc".into(),
+            name: name.into(),
+        };
+        devices.add_phone("phone-token").unwrap();
+        devices.add_computer(&peer("Old name"), "aa").unwrap();
+        devices.add_computer(&peer("New name"), "bb").unwrap();
+        assert_eq!(devices.computers().unwrap(), [peer("New name")]);
+        assert_eq!(devices.computer_with("aa").unwrap(), None);
+        assert_eq!(devices.computer_with("bb").unwrap(), Some(peer("New name")));
+
+        devices.remove("pc").unwrap();
+        assert_eq!(devices.computer_with("bb").unwrap(), None);
+        assert!(devices.knows("phone-token").unwrap());
     }
 }

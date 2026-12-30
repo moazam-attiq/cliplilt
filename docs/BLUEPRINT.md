@@ -53,10 +53,10 @@ Every device is paired once and gets its own credential, so removing one never a
 
 ### Computer to computer
 
-1. Device A shows an 8-digit code that expires after 2 minutes or 3 wrong tries.
+1. Device A shows an 8-digit code that expires after 2 minutes or 3 tries. A try counts as soon as the exchange starts, so leaving early does not give a free guess. Someone on the same Wi-Fi can use up a code, and then you need a new one.
 2. You type it on device B. Both sides run SPAKE2, a protocol [designed for this kind of code pairing](https://docs.rs/crate/spake2/latest), so the code never crosses the network.
-3. Over that protected channel they swap certificate fingerprints and save each other as trusted.
-4. Every later connection is mutual TLS and is refused unless the fingerprint matches.
+3. They swap names and certificate fingerprints, each protected against changes by an HMAC made from the SPAKE2 key, and save each other as trusted. These details are not secret, so they are not encrypted.
+4. Every later connection is mutual TLS 1.3 and is refused unless the fingerprint matches. Sessions are never resumed, so an unpaired device cannot slip back in.
 
 ### iPhone
 
@@ -164,7 +164,7 @@ cliplilt/
 
 ## Milestones
 
-Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 3, 5, 6, because milestone 4 replaces plain HTTP.
+Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 3, 5, 6, because milestone 4 replaces plain HTTP. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b.
 
 | # | Build | Done when |
 | --- | --- | --- |

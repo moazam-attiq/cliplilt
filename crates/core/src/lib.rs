@@ -2,11 +2,16 @@
 
 mod certs;
 mod devices;
+mod identity;
+mod pairing;
+mod peer;
 mod server;
 mod setup;
+mod wire;
 
 pub use certs::Root;
-pub use devices::Devices;
+pub use devices::{Devices, Peer};
+pub use identity::{Computer, Identity};
 pub use server::{MAX_BYTES, Server};
 
 /// The system clipboard, or a fake one in tests.
@@ -24,5 +29,9 @@ pub struct ClipboardError;
 fn random_secret() -> std::io::Result<String> {
     let mut bytes = [0u8; 24];
     getrandom::fill(&mut bytes).map_err(std::io::Error::other)?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    Ok(to_hex(&bytes))
+}
+
+fn to_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
