@@ -82,7 +82,7 @@ The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address 
 An iPhone Shortcut accepted these settings on 29 December 2026.
 
 - **Keys:** P-256 for both certificates.
-- **Root:** `CA:TRUE, pathlen:0`, with a critical name constraint that permits only `local`. Since 31 December 2026 it also excludes every IPv4 and IPv6 address. An iPhone has not tried that version yet.
+- **Root:** `CA:TRUE, pathlen:0`, with a critical name constraint that permits only `local`. Since 31 December 2026 it also excludes every IPv4 and IPv6 address. A real iPhone accepts it.
 - **Server:** the Mac’s `.local` name as the subject alternative name, with `serverAuth` usage.
 
 The tested certificates lasted 30 days. The app issues itself a new 1-year server certificate each time it starts, under a root that lasts 10 years.

@@ -86,7 +86,7 @@ The pairing code relies on the [`spake2`](https://docs.rs/crate/spake2/latest) l
 - The iPhone can't sync by itself, and it needs a Mac that is awake. A Windows PC alone can't connect to an iPhone.
 - There is no Android or Linux version.
 - There are no automatic updates. To update, quit ClipLilt and install the new version. The Mac may ask for its Keychain again.
-- Tested by hand on one Intel Mac with macOS 13, one Windows PC and one iPhone. The Apple Silicon version passes the same automated tests, but hasn't been tried by hand.
+- Tested by hand on one Intel Mac with macOS 13, one Apple Silicon Mac, one Windows PC and one iPhone.
 
 ## How it works
 
