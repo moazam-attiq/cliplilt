@@ -1,12 +1,10 @@
 # Progress
 
-Updated 30 December 2026.
+Updated 31 December 2026.
 
 ## Current milestone
 
-Milestone 6: the release. The plan was approved on 30 December 2026: a public repo at the end, the MIT licence, version 0.1.0, one Mac disk image for Intel and Apple Silicon, and draft releases built by GitHub Actions. Milestones 0 to 5 are done.
-
-The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no address or token and ask for the setup value. Adding them, sending, receiving and the Pause message all worked on a real iPhone (confirmed 30 December 2026).
+None. All milestones, 0 to 6, are done and version 0.1.0 is public.
 
 ## Done
 
@@ -26,11 +24,13 @@ The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no a
 - Safety check (31 December 2026): Claude read all the network, pairing and storage code. Two problems were found, fixed and tested: strangers could hold connections to the iPhone port open, and the root certificate did not rule out IP addresses. `cargo-audit` found no known vulnerabilities. Its three "unmaintained" notices are for Linux libraries that are in neither app.
 - Draft release `v0.1.0`, built by GitHub Actions, tested from its downloads (confirmed 31 December 2026): on an Intel and an Apple Silicon Mac, on the Windows PC, and on the iPhone with a new root certificate.
 - Version 0.1.0 is public (31 December 2026). Without signing in, the page, the README links and the downloads work, and the files are the ones tested as a draft.
+- Both ready-made Shortcuts were added from the setup page on a real iPhone, and sending, receiving and the Pause message worked (confirmed 30 December 2026). The iCloud links hold no address or token.
+- Milestone 6: someone new installed ClipLilt and added both Shortcuts using only the README (confirmed 31 December 2026, tag `m6`).
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-1. Someone new installs ClipLilt and adds both Shortcuts using only the README. Then tag `m6`.
+Nothing is planned. New work starts with a short plan.
 
 ## Decisions
 
