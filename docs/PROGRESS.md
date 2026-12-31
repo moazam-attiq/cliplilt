@@ -28,9 +28,9 @@ The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no a
 
 ## Next
 
-1. Push, then push the tag `v0.1.0`, which makes the draft release. `release.yml` has not run on GitHub yet.
+1. Test the draft release `v0.1.0` on the Mac and the PC. GitHub Actions built it on 31 December 2026 (24 minutes, all tests passed). It is not public.
 2. Set up the iPhone again from the draft release with a new root certificate, because the certificate settings changed.
-3. Test the draft release, then the user makes the repo public and publishes it.
+3. The user makes the repo public and publishes the release.
 
 ## Decisions
 

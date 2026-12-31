@@ -140,7 +140,8 @@ Debug builds use their own ports and data, so they can run next to the installed
 1. Untick **Start at Login** and quit ClipLilt.
 2. On a Mac, move ClipLilt to the Trash. On Windows, uninstall it from Settings.
 3. To delete the history and paired devices too, delete the `io.github.moazam-attiq.cliplilt` folder. It is in `~/Library/Application Support` on a Mac and `%APPDATA%` on Windows.
-4. On the iPhone, delete both Shortcuts. Then remove **ClipLilt Root** in Settings, General, VPN & Device Management.
+4. To delete its private keys, search for `cliplilt` in Keychain Access on a Mac, or in Credential Manager under Windows Credentials on Windows, and delete what you find.
+5. On the iPhone, delete both Shortcuts. Then remove **ClipLilt Root** in Settings, General, VPN & Device Management.
 
 ## Licence
 
