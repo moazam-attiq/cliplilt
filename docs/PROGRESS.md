@@ -25,12 +25,12 @@ The setup page has buttons for ready-made Shortcuts. Both iCloud links hold no a
 - Milestone 3 code: sync rules in `sync.rs`, lasting connections, the Windows clipboard, and history and Pause on Windows.
 - Safety check (31 December 2026): Claude read all the network, pairing and storage code. Two problems were found, fixed and tested: strangers could hold connections to the iPhone port open, and the root certificate did not rule out IP addresses. `cargo-audit` found no known vulnerabilities. Its three "unmaintained" notices are for Linux libraries that are in neither app.
 - Draft release `v0.1.0`, built by GitHub Actions, tested from its downloads (confirmed 31 December 2026): on an Intel and an Apple Silicon Mac, on the Windows PC, and on the iPhone with a new root certificate.
+- Version 0.1.0 is public (31 December 2026). Without signing in, the page, the README links and the downloads work, and the files are the ones tested as a draft.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-1. The user makes the repo public and publishes the release.
-2. Someone new installs ClipLilt and adds both Shortcuts using only the README. Then tag `m6`.
+1. Someone new installs ClipLilt and adds both Shortcuts using only the README. Then tag `m6`.
 
 ## Decisions
 
