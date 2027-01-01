@@ -17,6 +17,18 @@ ClipLilt copies text on one device and pastes it on another, across Mac, Windows
 
 Two parts of the original idea are cut on purpose. A React Native app cannot read the clipboard in the background either, so it would add a native iOS build for little gain. A NestJS relay only matters away from home Wi-Fi.
 
+### After version 1
+
+Agreed on 1 January 2027. The table above describes version 1. These parts of it change, in the order of milestones 7 to 13:
+
+- A switch for each device, next to the Pause for everything.
+- The iPhone can connect to a Windows PC too.
+- An Android app. Android lets no app read the clipboard in the background, so sending needs a tap there.
+- Pictures, then videos, after everything else.
+- A website on GitHub Pages, in this repo.
+
+Still left out: Linux, a remote relay or cloud account, multiple users, and a native iPhone app.
+
 ## Architecture
 
 There is no central server. Each computer runs the full app, and the iPhone talks to one home computer, which passes clips on to the other.
@@ -42,7 +54,7 @@ All logic lives in the Rust core, so it can be tested without a screen or a real
 | Desktop shell | Tauri 2 | One codebase for Mac and Windows, with a Rust back end |
 | Interface | Plain HTML, CSS and JavaScript | A few small windows need no framework or build step |
 | Networking | tokio, axum, rustls | One server handles Shortcuts and computer-to-computer sync |
-| Discovery | mDNS (Bonjour) | Devices are found by name, so a changed IP address breaks nothing |
+| Discovery | mDNS (Bonjour), then a direct search of nearby addresses | Devices are recognised by their key, so a changed IP address breaks nothing, even where mDNS is blocked |
 | History | SQLite | One local file, no setup |
 
 Toolchain: Rust 1.97 or newer and Tauri 2.13.1, which built and ran on the development Mac on 29 December 2026.
@@ -100,6 +112,8 @@ The newest copy wins, and a device never overwrites a clipboard with something o
 | Password managers on Windows | Clips that ask to be left alone through [Microsoft’s clipboard formats](https://learn.microsoft.com/en-in/windows/win32/dataxchg/clipboard-formats) are skipped too. |
 | Sync is paused | Nothing is read, sent or accepted on that device, and history saves nothing. Pause is remembered after a restart. |
 | Text over 1 MB, or not text | Ignored without a message. |
+| One device is turned off | Each side has its own switch for the other, and clips pass only while both are on. Other devices are not affected. An iPhone that is turned off gets a 403. |
+| A copy this device did not get | Connected computers also tell each other the highest counter, never the text. Otherwise the next copy here would look old to computers that did get it. |
 | A device was removed | Its open connection ends, and it is refused from then on. |
 | Three or more computers | Each pair is paired directly. A computer sends only its own copies and does not pass on others. |
 
@@ -127,6 +141,7 @@ Errors return `{"ok": false, "error": "…"}`:
 | --- | --- |
 | 400 | Body is not valid JSON, or `text` is missing or empty |
 | 401 | Unknown or removed device |
+| 403 | This iPhone is turned off on the computer. `/ping` still answers 200 |
 | 404 | The clipboard has no text, or is marked as a password |
 | 405 | Method is not GET or POST |
 | 411 | `Content-Length` is missing on a push |
@@ -141,17 +156,28 @@ Before milestone 4, the iPhone endpoints used HTTP with the token in the path, s
 Messages are JSON. A device that speaks another protocol version is refused with a clear error.
 
 ```json
-{"type": "hello", "protocol": 2, "device_id": "…", "name": "…", "counter": 41}
+{"type": "hello", "protocol": 2, "device_id": "…", "name": "…", "counter": 41, "on": true}
 {"type": "clip", "counter": 42, "text": "…"}
 ```
 
-The connection already proves who sent a clip and that nothing changed on the way, so a clip needs no origin, ID or checksum. Both sides ping every 5 seconds and hang up after 15 seconds of silence. Lost connections are tried again every 3 seconds, at the address from discovery or else the last one that worked.
+The connection already proves who sent a clip and that nothing changed on the way, so a clip needs no origin, ID or checksum. Both sides ping every 3 seconds and hang up after 10 seconds of silence. Each ping carries the highest counter as 8 bytes. `on` is the sender’s switch for the other computer. Changing a switch ends the connection, and the next `hello` tells the new state. Version 0.1.0 has no `on` and sends empty pings, and still works with newer versions.
+
+### Finding each other again
+
+Pairing trusts a key, not an address, so it survives any change of network. While a paired computer is missing, the app tries these every 3 seconds:
+
+1. The address from discovery.
+2. The last address that worked.
+
+If both fail, it tries port 8767 on the closest 254 addresses of each private network it is on. That takes about 3 seconds. It happens right after a connection is lost or the network changes, then every 20 seconds, and every 2 minutes once it has been on the same network for 5 minutes. A computer that is switched off here is not searched for. This works even when the firewall on one side blocks incoming connections and mDNS, because that side can still connect outwards. Strangers who answer learn nothing, because the certificate check fails before this computer shows its own.
+
+It cannot help when the network keeps devices apart, or when both firewalls block incoming connections.
 
 ### Tables
 
 | Table | Columns |
 | --- | --- |
-| `devices` | id, name, kind, cert_fingerprint, token_hash, paired_at, address |
+| `devices` | id, name, kind, cert_fingerprint, token_hash, paired_at, address, enabled |
 | `clips` | id, source, text, copied_at. Repeated text is kept once, as the newest |
 | `settings` | key, value: this device’s ID, the highest counter seen, whether sync is paused |
 
@@ -171,7 +197,7 @@ cliplilt/
 
 ## Milestones
 
-Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 5, 3, 6. Milestone 4 comes early because it replaces plain HTTP, and milestone 5 comes before 3 because it needs no Windows PC. Windows gets history and Pause with milestone 3, when it starts reading its clipboard. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b.
+Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 5, 3, 6. Milestone 4 comes early because it replaces plain HTTP, and milestone 5 comes before 3 because it needs no Windows PC. Windows gets history and Pause with milestone 3, when it starts reading its clipboard. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b. Milestones 7 to 13 follow in number order.
 
 | # | Build | Done when |
 | --- | --- | --- |
@@ -181,7 +207,14 @@ Each milestone ends with something usable, so the project can stop at any point 
 | 3 | Automatic sync between Mac and Windows | Copy on one, paste on the other within 1 second, with no echo loop in 100 rapid copies. **Done 30 Dec 2026.** |
 | 4 | iPhone QR setup, HTTPS and per-device tokens | An iPhone gets its certificate, address and token from the QR codes, both Shortcuts work over HTTPS, and plain HTTP is switched off. **Done 29 Dec 2026.** |
 | 5 | History, pause and unpair screens | Search finds a clip, and an unpaired iPhone gets a 401. **Done on the Mac 30 Dec 2026.** |
-| 6 | Release, ready-made Shortcut links and portfolio page | A stranger can understand it from the README, install it from GitHub Releases and add both Shortcuts from the setup page |
+| 6 | Release, ready-made Shortcut links and portfolio page | A stranger can understand it from the README, install it from GitHub Releases and add both Shortcuts from the setup page. **Done 31 Dec 2026.** |
+| 7 | Reliable reconnecting and a switch for each device | A paired Mac and PC move to another network and sync again within 30 seconds without pairing. With three computers, turning one off leaves the other two syncing |
+| 8 | Website on GitHub Pages | A visitor sees what ClipLilt does, why it was needed and how it works, and can reach the downloads |
+| 9 | New app design for Windows and Mac | One window holds devices, history and linking, with the two QR codes as clear steps |
+| 10 | iPhone to Windows | Send and Receive work with a PC and no Mac |
+| 11 | Android app | Text moves both ways with Windows and Mac |
+| 12 | Pictures | They copy between all devices |
+| 13 | Videos | Large files arrive whole without slowing down text |
 
 Milestone 1 still uses plain HTTP and the URL token, so keep it on trusted Wi-Fi until milestone 4.
 

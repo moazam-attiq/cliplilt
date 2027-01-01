@@ -32,8 +32,10 @@ struct Inner {
     state: Mutex<State>,
     /// The latest copy made here. Computers that connect later never see it.
     local: watch::Sender<Option<Arc<LocalClip>>>,
+    /// The highest counter so far, for computers that missed the copy itself.
+    counter: watch::Sender<u64>,
     /// Open connections for each paired computer. Two can exist for a moment.
-    links: Mutex<HashMap<String, usize>>,
+    links: Mutex<HashMap<String, Links>>,
 }
 
 struct State {
@@ -41,6 +43,13 @@ struct State {
     seen: i64,
     last: Option<(String, Instant)>,
     newest: Stamp,
+}
+
+#[derive(Default)]
+struct Links {
+    count: usize,
+    /// Whether the other side has its switch for this computer on.
+    on_there: bool,
 }
 
 /// Compared by counter first, then by device ID.
@@ -62,8 +71,9 @@ impl ClipSync {
         devices: Arc<Devices>,
         history: Arc<History>,
     ) -> rusqlite::Result<Self> {
+        let counter = devices.counter()?;
         let newest = Stamp {
-            counter: devices.counter()?,
+            counter,
             device: String::new(),
         };
         let state = State {
@@ -79,6 +89,7 @@ impl ClipSync {
             history,
             state: state.into(),
             local: watch::Sender::new(None),
+            counter: watch::Sender::new(counter),
             links: Mutex::default(),
         })))
     }
@@ -143,6 +154,7 @@ impl ClipSync {
         };
         // If this fails, the next connection brings the counter up to date.
         let _ = self.0.devices.set_counter(counter);
+        self.0.counter.send_replace(counter);
     }
 
     pub(crate) fn read(&self) -> Result<Option<String>, ClipboardError> {
@@ -195,18 +207,32 @@ impl ClipSync {
         self.0.local.subscribe()
     }
 
+    /// The highest counter from now on.
+    pub(crate) fn counters(&self) -> watch::Receiver<u64> {
+        self.0.counter.subscribe()
+    }
+
     /// Whether a paired computer is connected right now.
     pub fn connected(&self, id: &str) -> bool {
         self.links().contains_key(id)
     }
 
-    fn links(&self) -> MutexGuard<'_, HashMap<String, usize>> {
+    /// Whether a connected computer has turned off sync with this one.
+    pub fn off_there(&self, id: &str) -> bool {
+        self.links().get(id).is_some_and(|links| !links.on_there)
+    }
+
+    fn links(&self) -> MutexGuard<'_, HashMap<String, Links>> {
         self.0.links.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Counts a connection for as long as the result is kept.
-    pub(crate) fn link(&self, id: &str) -> Link {
-        *self.links().entry(id.into()).or_default() += 1;
+    pub(crate) fn link(&self, id: &str, on_there: bool) -> Link {
+        let mut links = self.links();
+        let entry = links.entry(id.into()).or_default();
+        entry.count += 1;
+        entry.on_there = on_there;
+        drop(links);
         Link(self.clone(), id.into())
     }
 }
@@ -216,9 +242,9 @@ pub(crate) struct Link(ClipSync, String);
 impl Drop for Link {
     fn drop(&mut self) {
         let mut links = self.0.links();
-        if let Some(count) = links.get_mut(&self.1) {
-            *count -= 1;
-            if *count == 0 {
+        if let Some(entry) = links.get_mut(&self.1) {
+            entry.count -= 1;
+            if entry.count == 0 {
                 links.remove(&self.1);
             }
         }

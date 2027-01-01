@@ -172,3 +172,86 @@ async fn reconnects_by_itself_at_the_last_known_address() {
     assert!(within(SOON, || pc.text() == "back again").await);
     running.shutdown_background();
 }
+
+/// Three computers that stay connected to each other, like the running app.
+#[tokio::test(flavor = "multi_thread")]
+async fn turning_off_one_computer_leaves_the_others_syncing() {
+    let all = ["Mac", "PC", "Laptop"].map(|name| device(name).watch());
+    let [mac, pc, laptop] = &all;
+    for (a, b) in [(mac, pc), (mac, laptop), (pc, laptop)] {
+        pair(a, b).await;
+    }
+    let found: Vec<_> = all
+        .iter()
+        .map(|d| (d.devices.own_id().unwrap(), d.serve()))
+        .collect();
+    for device in &all {
+        let (dialer, found) = (device.computer.clone(), found.clone());
+        tokio::spawn(async move {
+            let find = |id: &str| Some(found.iter().find(|f| f.0 == id)?.1.clone());
+            dialer.stay_connected(1, find).await;
+        });
+    }
+    let connected = || {
+        let each = |a: &Device| all.iter().filter(|b| a.sees(b)).count() == 2;
+        all.iter().all(each)
+    };
+    assert!(within(3 * SOON, connected).await);
+
+    let id = |device: &Device| device.devices.own_id().unwrap();
+    // Either end can turn it off.
+    for (here, there) in [(mac, pc), (pc, mac)] {
+        here.devices.set_enabled(&id(there), false).unwrap();
+        assert!(within(3 * SOON, || there.sync.off_there(&id(here))).await);
+        assert!(!here.sync.off_there(&id(there)));
+        for (from, other) in [(here, there), (there, here)] {
+            let before = other.text();
+            for n in 0..3 {
+                let text = format!("{n} without the other {}", id(from));
+                from.copy(&text);
+                assert!(within(SOON, || laptop.text() == text).await);
+                settle().await;
+                assert_eq!(other.text(), before, "nothing crosses");
+            }
+        }
+        laptop.copy("for everyone");
+        assert!(within(SOON, || all.iter().all(|d| d.text() == "for everyone")).await);
+
+        here.devices.set_enabled(&id(there), true).unwrap();
+        let back = || here.sees(there) && there.sees(here) && !there.sync.off_there(&id(here));
+        assert!(within(3 * SOON, back).await);
+        settle().await;
+        for (from, other) in [(there, here), (here, there)] {
+            let text = format!("together again {}", id(from));
+            from.copy(&text);
+            assert!(within(SOON, || other.text() == text).await, "{text}");
+        }
+    }
+}
+
+/// The other computer makes many copies while it is turned off. That must not make
+/// later copies here look old.
+#[tokio::test(flavor = "multi_thread")]
+async fn both_counters_catch_up_after_turning_it_on_again() {
+    let (mac, pc) = (device("Mac").watch(), device("PC").watch());
+    pair(&mac, &pc).await;
+    let (address, pc_id) = (pc.serve(), pc.devices.own_id().unwrap());
+    let dialer = mac.computer.clone();
+    tokio::spawn(async move { dialer.stay_connected(1, |_| Some(address.clone())).await });
+    assert!(within(3 * SOON, || mac.sees(&pc) && pc.sees(&mac)).await);
+
+    mac.devices.set_enabled(&pc_id, false).unwrap();
+    for n in 0..4 {
+        pc.copy(&format!("on the PC {n}"));
+        settle().await;
+    }
+    assert_eq!(mac.text(), "");
+    mac.devices.set_enabled(&pc_id, true).unwrap();
+    let on =
+        || mac.sees(&pc) && pc.sees(&mac) && !pc.sync.off_there(&mac.devices.own_id().unwrap());
+    assert!(within(3 * SOON, on).await);
+    settle().await;
+    assert_eq!(mac.text(), "", "nothing is sent late");
+    mac.copy("newest");
+    assert!(within(SOON, || pc.text() == "newest").await);
+}

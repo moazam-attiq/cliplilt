@@ -49,6 +49,7 @@ fn main() {
             pairing::new_code,
             pairing::pair_with,
             pairing::remove,
+            pairing::set_enabled,
             history::history,
             history::copy_clip,
             history::clear_history,
@@ -170,6 +171,7 @@ fn start(app: &App) -> Result<Running, String> {
     pairing::start(app, peers, devices.clone(), sync.clone())?;
     app.manage(history);
     app.manage(devices.clone());
+    app.manage(sync.clone());
     let watching = sync.clone();
     std::thread::spawn(move || watching.watch());
     Ok(Running {

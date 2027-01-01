@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use cliplilt_clipboard::SystemClipboard;
-use cliplilt_core::{Clipboard, Devices, History};
+use cliplilt_core::{ClipSync, Clipboard, Devices, History};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
@@ -26,6 +26,7 @@ pub fn open(app: &AppHandle) -> Result<(), String> {
 pub async fn history(
     history: State<'_, Arc<History>>,
     devices: State<'_, Arc<Devices>>,
+    sync: State<'_, ClipSync>,
     words: String,
 ) -> Result<Value, String> {
     let clips = history.search(&words).map_err(|e| e.to_string())?;
@@ -36,7 +37,12 @@ pub async fn history(
     let all = devices.all().map_err(|e| e.to_string())?;
     let all: Vec<_> = all
         .into_iter()
-        .map(|d| json!({"id": d.id, "name": d.name, "kind": d.kind, "at": d.paired_at}))
+        .map(|d| {
+            json!({
+                "id": d.id, "name": d.name, "kind": d.kind, "at": d.paired_at, "on": d.enabled,
+                "connected": sync.connected(&d.id), "off_there": sync.off_there(&d.id),
+            })
+        })
         .collect();
     let paused = devices.paused().map_err(|e| e.to_string())?;
     Ok(json!({"clips": clips, "devices": all, "paused": paused}))

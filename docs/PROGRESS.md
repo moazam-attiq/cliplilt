@@ -1,10 +1,12 @@
 # Progress
 
-Updated 31 December 2026.
+Updated 1 January 2027.
 
 ## Current milestone
 
-None. All milestones, 0 to 6, are done and version 0.1.0 is public.
+Milestone 7: reliable reconnecting and a switch for each device. The plan was approved on 1 January 2027. The code is done and tested with simulated devices. It has not been tried on real devices or a real change of network.
+
+Milestones 0 to 6 are done and version 0.1.0 is public.
 
 ## Done
 
@@ -26,11 +28,14 @@ None. All milestones, 0 to 6, are done and version 0.1.0 is public.
 - Version 0.1.0 is public (31 December 2026). Without signing in, the page, the README links and the downloads work, and the files are the ones tested as a draft.
 - Both ready-made Shortcuts were added from the setup page on a real iPhone, and sending, receiving and the Pause message worked (confirmed 30 December 2026). The iCloud links hold no address or token.
 - Milestone 6: someone new installed ClipLilt and added both Shortcuts using only the README (confirmed 31 December 2026, tag `m6`).
+- Milestone 7 code: a direct search for paired computers when mDNS is blocked (3.2 seconds for a home network), a switch for each device with its state shown on both sides, and a shared copy count so that turning one pair off does not disturb the others.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
-Nothing is planned. New work starts with a short plan.
+1. Test Milestone 7 on a real Mac and PC: change networks, then turn devices off and on. Windows needs a build from GitHub Actions. Then tag `m7`.
+2. Add the switches and the Windows Firewall advice to the README when the version that has them is released.
+3. Plan Milestone 8, the website.
 
 ## Decisions
 
@@ -38,7 +43,7 @@ Nothing is planned. New work starts with a short plan.
 - `/ping` still answers 200 while paused. Pause is remembered after a restart since Milestone 5.
 - Copied URLs use the Mac's `.local` name. Shortcuts that contain an IP address still work until that address changes.
 - `/push` limits the whole request body to 1,000,000 bytes, like the prototype. `/pull` returns 413 above that size.
-- The README is the portfolio page. There is no separate website.
+- The README was the portfolio page for version 0.1.0. A website on GitHub Pages is Milestone 8. Vercel would need another account and its extras are not needed for a static page.
 - The Mac download is one disk image for Intel and Apple Silicon. It needs macOS 13, the oldest version tested.
 - A tag such as `v0.1.0` starts `release.yml`. It must match the version in `Cargo.toml`. The result is always a draft, published by hand. Each release includes the licences of the libraries used, listed by `cargo-about`.
 - Start at Login is off until ticked. The app ID is `io.github.moazam-attiq.cliplilt`.
@@ -50,7 +55,7 @@ Nothing is planned. New work starts with a short plan.
 - TLS uses `aws-lc-rs`, because rustls has deprecated `ring`. The `time` crate sets certificate dates.
 - Copy Send URL and Copy Receive URL left the menu, since the setup page shows the addresses.
 - All windows are plain HTML, with no React and no build step.
-- Pause covers everything. There is no pause for a single device.
+- Pause covers everything. Since Milestone 7 each device also has its own switch.
 - The certificate page must be opened in Safari. Chrome on the iPhone saved the certificate as a file and offered no install prompt (seen 29 December 2026).
 - The ready-made Shortcuts ask for one value holding the address and token. They are not prefilled, because signing them for anyone sends Apple a copy with the token. `shortcuts/build.py` makes them.
 - A pairing try counts when the exchange starts. The swapped details are authenticated, not encrypted. Milestone 2 is split into 2a and 2b.

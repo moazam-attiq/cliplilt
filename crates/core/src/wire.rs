@@ -115,10 +115,25 @@ pub(crate) fn address_of(stream: &TcpStream) -> Result<IpAddr> {
 }
 
 /// Counters stay far below the point where adding one could overflow.
+const COUNTERS: std::ops::Range<u64> = 0..1 << 53;
+
+/// A sign of life that also tells the highest counter. Version 0.1.0 ignores it.
+pub(crate) fn ping(counter: u64) -> Message {
+    Message::Ping(counter.to_be_bytes().to_vec().into())
+}
+
+pub(crate) fn pinged(message: &Message) -> Option<u64> {
+    let Message::Ping(bytes) = message else {
+        return None;
+    };
+    let counter = u64::from_be_bytes(bytes.as_ref().try_into().ok()?);
+    COUNTERS.contains(&counter).then_some(counter)
+}
+
 pub(crate) fn counter(message: &Value) -> Result<u64> {
     message["counter"]
         .as_u64()
-        .filter(|counter| *counter < 1 << 53)
+        .filter(|counter| COUNTERS.contains(counter))
         .ok_or_else(|| "The other computer left out 'counter'".into())
 }
 
@@ -133,5 +148,21 @@ pub(crate) fn check_protocol(message: &Value) -> Result<()> {
         Ok(())
     } else {
         Err("The two computers have different ClipLilt versions. Update both.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ping_carries_only_sensible_counters() {
+        for counter in [0, 41, COUNTERS.end - 1] {
+            assert_eq!(pinged(&ping(counter)), Some(counter));
+        }
+        assert_eq!(pinged(&ping(COUNTERS.end)), None);
+        assert_eq!(pinged(&ping(u64::MAX)), None);
+        // Version 0.1.0 sends empty ones.
+        assert_eq!(pinged(&Message::Ping(Default::default())), None);
     }
 }

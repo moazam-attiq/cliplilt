@@ -5,6 +5,7 @@ mod devices;
 mod discovery;
 mod history;
 mod identity;
+mod nearby;
 mod pairing;
 mod peer;
 mod server;

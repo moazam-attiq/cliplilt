@@ -52,7 +52,7 @@
     ])
     list('paired', now.paired.length ? now.paired : [null], (p) => {
       if (!p) return [make('span', 'None yet')]
-      const state = p.connected ? 'Connected' : 'Not connected'
+      const state = p.connected ? 'Connected' : 'Looking for it…'
       const button = confirmButton(make('button', 'Remove'), async () => {
         await invoke('remove', { id: p.id })
         refresh()

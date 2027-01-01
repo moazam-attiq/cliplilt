@@ -72,22 +72,26 @@ impl Server {
     }
 
     async fn reply(&self, request: Request) -> Reply {
-        match self.devices.knows(token(request.headers())) {
-            Ok(true) => {}
-            Ok(false) => return error(StatusCode::UNAUTHORIZED, "unknown or removed device"),
+        let enabled = match self.devices.phone_enabled(token(request.headers())) {
+            Ok(Some(enabled)) => enabled,
+            Ok(None) => return error(StatusCode::UNAUTHORIZED, "unknown or removed device"),
             Err(_) => {
                 return error(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "could not read the device list",
                 );
             }
-        }
+        };
         let path = request.uri().path().to_string();
         match (request.method(), path.trim_matches('/')) {
             (&Method::GET, "ping") => (StatusCode::OK, json!({"ok": true})),
             (&Method::GET, "pull") | (&Method::POST, "push") if self.sync.paused() => {
                 error(StatusCode::SERVICE_UNAVAILABLE, "sync is paused")
             }
+            (&Method::GET, "pull") | (&Method::POST, "push") if !enabled => error(
+                StatusCode::FORBIDDEN,
+                "sync with this iPhone is turned off on the computer",
+            ),
             (&Method::GET, "pull") => self.pull().await,
             (&Method::POST, "push") => self.push(request).await,
             (&Method::GET, _) => error(StatusCode::NOT_FOUND, "GET supports ping and pull"),

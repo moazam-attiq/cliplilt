@@ -20,8 +20,10 @@
 
 <section aria-labelledby="devices-title">
   <h1 id="devices-title">Paired devices</h1>
-  <p>A removed device is refused until you pair it again.</p>
+  <p>Turn a device off to stop syncing with it. The others keep going.</p>
   <ul id="devices"></ul>
+  <p id="hint"></p>
+  <p>A removed device is refused until you pair it again.</p>
 </section>
 
 <script src="common.js"></script>
@@ -40,6 +42,24 @@
     return both
   }
 
+  function state(d) {
+    if (!d.on) return 'Turned off here'
+    if (d.kind === 'phone') return 'On'
+    if (!d.connected) return 'Looking for it on this network'
+    return d.off_there ? `Turned off on ${d.name}` : 'Connected'
+  }
+
+  // A real checkbox, so the keyboard and screen readers work.
+  function toggle(d) {
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.setAttribute('role', 'switch')
+    box.setAttribute('aria-label', `Sync with ${d.name}`)
+    box.checked = d.on
+    box.onchange = () => run('', 'set_enabled', { id: d.id, enabled: box.checked })
+    return box
+  }
+
   // Shows an error instead of failing silently.
   async function run(done, command, values) {
     try { await invoke(command, values); get('status').textContent = done } catch (error) { get('status').textContent = error }
@@ -56,8 +76,12 @@
     list('clips', now.clips.length ? now.clips : [null], (c) => c
       ? [lines(c.preview, `${c.source}, ${time(c.at)}`), make('button', 'Copy', () => run('Copied.', 'copy_clip', { id: c.id }))]
       : [make('span', words ? 'Nothing found' : 'Nothing copied yet')])
+    const looking = now.devices.some((d) => d.on && d.kind === 'computer' && !d.connected)
+    get('hint').textContent = looking
+      ? 'Both computers must be on the same network with ClipLilt open. If one is a Windows PC, check that Windows Firewall allows ClipLilt there. Some guest networks keep devices apart.'
+      : ''
     list('devices', now.devices.length ? now.devices : [null], (d) => d
-      ? [lines(d.name, `Paired ${time(d.at)}`),
+      ? [lines(d.name, `${state(d)}, paired ${time(d.at)}`), toggle(d),
         confirmButton(make('button', 'Remove'), () => run(`Removed ${d.name}.`, 'remove', { id: d.id }))]
       : [make('span', 'None yet')])
   }

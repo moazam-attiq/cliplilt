@@ -414,6 +414,38 @@ fn clipboard_failure_is_500() {
 }
 
 #[test]
+fn a_switched_off_phone_is_403_and_others_keep_working() {
+    let mut s = start();
+    s.set("secret");
+    let (_, code) = open_setup(&s.server, Duration::from_secs(60));
+    let second = s.token_from_page(&code);
+    let phones = s.mac.devices.all().unwrap();
+    s.mac.devices.set_enabled(&phones[0].id, false).unwrap();
+
+    // The list does not say which token belongs to which phone.
+    let first = std::mem::replace(&mut s.token, second);
+    let (off, on) = match s.get("pull").0 {
+        403 => (s.token.clone(), first),
+        _ => (first, s.token.clone()),
+    };
+    s.token = off;
+    let refused = (
+        403,
+        error("sync with this iPhone is turned off on the computer"),
+    );
+    assert_eq!(s.get("pull"), refused);
+    assert_eq!(s.push(br#"{"text": "x"}"#), refused);
+    assert_eq!(s.get("ping").0, 200);
+    assert_eq!(s.text().as_deref(), Some("secret"));
+    let off = std::mem::replace(&mut s.token, on);
+    assert_eq!(s.get("pull").0, 200);
+
+    s.token = off;
+    s.mac.devices.set_enabled(&phones[0].id, true).unwrap();
+    assert_eq!(s.push(br#"{"text": "x"}"#).0, 200);
+}
+
+#[test]
 fn paused_sync_is_503_until_resumed() {
     let s = start();
     s.set("before");

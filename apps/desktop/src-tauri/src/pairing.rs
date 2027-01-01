@@ -189,6 +189,12 @@ pub async fn remove(pairing: Shared<'_>, id: String) -> Result<(), String> {
     pairing.devices.remove(&id).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub async fn set_enabled(pairing: Shared<'_>, id: String, enabled: bool) -> Result<(), String> {
+    let changed = pairing.devices.set_enabled(&id, enabled);
+    changed.map_err(|e| e.to_string())
+}
+
 /// The name people know this computer by.
 fn computer_name() -> String {
     #[cfg(target_os = "macos")]

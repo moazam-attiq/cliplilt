@@ -6,8 +6,13 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, OptionalExtension, Result, Row, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
+use tokio::sync::watch;
 
-pub struct Devices(Mutex<Connection>);
+pub struct Devices {
+    db: Mutex<Connection>,
+    /// Tells open connections that a device was added, removed or switched.
+    changed: watch::Sender<()>,
+}
 
 /// A paired computer.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,17 +30,22 @@ pub struct Device {
     pub kind: String,
     /// UTC, as `YYYY-MM-DD HH:MM:SS`.
     pub paired_at: String,
+    /// Whether this computer syncs with it. The other side has its own switch.
+    pub enabled: bool,
 }
 
 impl Devices {
     pub fn open(path: &Path) -> Result<Self> {
         let mut db = Connection::open(path)?;
         upgrade(&mut db)?;
-        Ok(Self(Mutex::new(db)))
+        Ok(Self {
+            db: db.into(),
+            changed: watch::Sender::new(()),
+        })
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// This device's own ID, made once and then kept.
@@ -72,6 +82,32 @@ impl Devices {
             (),
         )?;
         Ok(())
+    }
+
+    /// Fires after every later change to the list of devices.
+    pub(crate) fn changes(&self) -> watch::Receiver<()> {
+        self.changed.subscribe()
+    }
+
+    /// Switches sync with one device on or off. Survives a restart.
+    pub fn set_enabled(&self, id: &str, enabled: bool) -> Result<()> {
+        self.db().execute(
+            "UPDATE devices SET enabled = ?2 WHERE id = ?1",
+            params![id, enabled],
+        )?;
+        self.changed.send_replace(());
+        Ok(())
+    }
+
+    /// If the switch cannot be read, assume it is off.
+    pub(crate) fn enabled(&self, id: &str) -> bool {
+        self.db()
+            .query_row(
+                "SELECT enabled FROM devices WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .unwrap_or(false)
     }
 
     /// The highest copy counter this device has seen.
@@ -138,7 +174,10 @@ impl Devices {
              VALUES (?1, ?2, 'computer', ?3)",
             params![peer.id, peer.name, fingerprint],
         )?;
-        change.commit()
+        change.commit()?;
+        drop(db);
+        self.changed.send_replace(());
+        Ok(())
     }
 
     /// The paired computer that owns this certificate, if any.
@@ -163,7 +202,8 @@ impl Devices {
     pub fn all(&self) -> Result<Vec<Device>> {
         let db = self.db();
         let mut query = db.prepare(
-            "SELECT id, name, kind, paired_at FROM devices ORDER BY kind DESC, name, paired_at",
+            "SELECT id, name, kind, paired_at, enabled FROM devices
+             ORDER BY kind DESC, name, paired_at",
         )?;
         query
             .query_map((), |row| {
@@ -172,6 +212,7 @@ impl Devices {
                     name: row.get(1)?,
                     kind: row.get(2)?,
                     paired_at: row.get(3)?,
+                    enabled: row.get(4)?,
                 })
             })?
             .collect()
@@ -181,16 +222,20 @@ impl Devices {
     pub fn remove(&self, id: &str) -> Result<()> {
         self.db()
             .execute("DELETE FROM devices WHERE id = ?1", params![id])?;
+        self.changed.send_replace(());
         Ok(())
     }
 
-    /// Looks the token up by its hash, so timing reveals nothing useful about a real token.
-    pub(crate) fn knows(&self, token: &str) -> Result<bool> {
-        self.db().query_row(
-            "SELECT EXISTS (SELECT 1 FROM devices WHERE token_hash = ?1)",
-            params![hash(token)],
-            |row| row.get(0),
-        )
+    /// Whether the phone with this token is switched on, or `None` for an unknown one.
+    /// Looks it up by its hash, so timing reveals nothing useful about a real token.
+    pub(crate) fn phone_enabled(&self, token: &str) -> Result<Option<bool>> {
+        self.db()
+            .query_row(
+                "SELECT enabled FROM devices WHERE token_hash = ?1",
+                params![hash(token)],
+                |row| row.get(0),
+            )
+            .optional()
     }
 }
 
@@ -202,7 +247,7 @@ fn peer_from_row(row: &Row) -> Result<Peer> {
 }
 
 /// Milestone 4 stored phones only. Version 1 of the table also holds computers,
-/// and version 2 remembers their addresses.
+/// version 2 remembers their addresses, and version 3 has a switch for each device.
 fn upgrade(db: &mut Connection) -> Result<()> {
     let change = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let version: i64 = change.query_row("PRAGMA user_version", (), |row| row.get(0))?;
@@ -234,6 +279,12 @@ fn upgrade(db: &mut Connection) -> Result<()> {
             PRAGMA user_version = 2;",
         )?;
     }
+    if version < 3 {
+        change.execute_batch(
+            "ALTER TABLE devices ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;
+            PRAGMA user_version = 3;",
+        )?;
+    }
     change.commit()
 }
 
@@ -256,9 +307,9 @@ mod tests {
             .unwrap();
 
         let devices = Devices::open(&path).unwrap();
-        assert!(devices.knows("secret-token").unwrap());
-        assert!(!devices.knows("secret-toke").unwrap());
-        assert!(!devices.knows("").unwrap());
+        assert_eq!(devices.phone_enabled("secret-token").unwrap(), Some(true));
+        assert_eq!(devices.phone_enabled("secret-toke").unwrap(), None);
+        assert_eq!(devices.phone_enabled("").unwrap(), None);
 
         let file = std::fs::read(&path).unwrap();
         assert!(!file.windows(12).any(|w| w == b"secret-token"));
@@ -297,7 +348,11 @@ mod tests {
                 if ids.len() == 2 { 7 } else { 0 }
             );
             devices.set_counter(7).unwrap();
-            assert!(devices.knows("old-token").unwrap());
+            // A switch is on at first, and a change to it is kept.
+            let enabled = devices.phone_enabled("old-token").unwrap();
+            assert_eq!(enabled, Some(ids.len() == 1));
+            let phone = &devices.all().unwrap()[0].id;
+            devices.set_enabled(phone, false).unwrap();
             assert_eq!(devices.computers().unwrap(), []);
         }
         assert_eq!(ids[0].len(), 32);
@@ -321,6 +376,7 @@ mod tests {
 
         devices.remove("pc").unwrap();
         assert_eq!(devices.computer_with("bb").unwrap(), None);
-        assert!(devices.knows("phone-token").unwrap());
+        assert_eq!(devices.phone_enabled("phone-token").unwrap(), Some(true));
+        assert!(!devices.enabled("pc"), "an unknown device counts as off");
     }
 }
