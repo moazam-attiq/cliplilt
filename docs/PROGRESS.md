@@ -4,7 +4,7 @@ Updated 1 January 2027.
 
 ## Current milestone
 
-Milestone 8: the website. The top of the page was approved on 1 January 2027 and the whole page is built in `site/`. It was checked on this Mac at computer, tablet and phone sizes, in light and dark, and with motion turned off. It is not published yet.
+Milestone 8: the website. The top of the page was approved on 1 January 2027 and the whole page is built in `site/`. It was checked on this Mac at computer, tablet and phone sizes, in light and dark, and with motion turned off. It has been live at <https://moazam-attiq.github.io/cliplilt/> since 1 January 2027: without signing in, the page, the animation and every link work. `m8` waits for the final confirmation.
 
 Still open from before, Milestone 9: the new app design. The design and plan were approved on 1 January 2027. The code is done. In a debug run on the development Mac, each screen opened and closed the setup port as it should. Nobody has used the new window on a real Mac or PC yet.
 
@@ -41,7 +41,7 @@ Milestones 0 to 6 are done and version 0.1.0 is public.
 1. Test Milestone 7 on a real Mac and PC: change networks, then turn devices off and on. Windows needs a build from GitHub Actions. Then tag `m7`.
 2. Try the new window on a real Mac and PC, in the same sitting as the Milestone 7 tests. Then tag `m9`.
 3. When the next version is released, add the switches, the Windows Firewall advice and the new menu names to `README.md` and `shortcuts/README.md`. Both still describe 0.1.0.
-4. Publish the website: set Pages to "GitHub Actions" in the repository settings, push, then check the live page as a visitor. Then tag `m8`.
+4. Confirm the live website on a phone and a computer. Then tag `m8`.
 
 ## Decisions
 
@@ -49,6 +49,7 @@ Milestones 0 to 6 are done and version 0.1.0 is public.
 - `/ping` still answers 200 while paused. Pause is remembered after a restart since Milestone 5.
 - Copied URLs use the Mac's `.local` name. Shortcuts that contain an IP address still work until that address changes.
 - `/push` limits the whole request body to 1,000,000 bytes, like the prototype. `/pull` returns 413 above that size.
+- Every push to `main` that changes `site/` publishes the website through `pages.yml`.
 - The website has no libraries, outside fonts, cookies or tracking, and describes only what the public version does. Both download buttons open the latest release, because the file names contain the version.
 - The README was the portfolio page for version 0.1.0. A website on GitHub Pages is Milestone 8. Vercel would need another account and its extras are not needed for a static page.
 - The Mac download is one disk image for Intel and Apple Silicon. It needs macOS 13, the oldest version tested.
