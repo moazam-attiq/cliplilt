@@ -1,6 +1,6 @@
 # ClipLilt
 
-Copy text on one device and paste it on another, across Mac, Windows and iPhone. Your devices talk directly over your own Wi-Fi, with no cloud server and no shared Apple Account.
+Copy text on one device and paste it on another, across Mac, Windows and iPhone. Your devices talk directly over your own Wi-Fi, with no cloud server and no shared Apple Account. See it in action on the [website](https://moazam-attiq.github.io/cliplilt/).
 
 - **Mac and Windows:** copy on one, paste on the other. It happens by itself, usually within a second.
 - **iPhone:** two Shortcuts, one to send your clipboard to the Mac and one to receive the Mac's.
@@ -133,6 +133,7 @@ Debug builds use their own ports and data, so they can run next to the installed
 | [`crates/clipboard`](crates/clipboard) | Reading and writing the Mac and Windows clipboards |
 | [`apps/desktop`](apps/desktop) | The menu, the tray and the windows |
 | [`shortcuts`](shortcuts) | The script that makes both Shortcuts, and a guide |
+| [`site`](site) | The website, in plain HTML, CSS and JavaScript |
 | [`prototype`](prototype) | The first version, a small Python server. It no longer works with the current Shortcuts |
 
 ## Remove ClipLilt

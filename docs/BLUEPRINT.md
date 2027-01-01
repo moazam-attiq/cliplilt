@@ -192,6 +192,7 @@ cliplilt/
   crates/clipboard/   Mac and Windows clipboard adapters
   apps/desktop/       Tauri shell and its window
   shortcuts/          the script that makes Send and Receive, and a guide
+  site/               the website, published by GitHub Actions
   prototype/          the Python server that proved the idea
   docs/               protocol notes and diagram
 ```
