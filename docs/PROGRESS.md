@@ -4,7 +4,7 @@ Updated 1 January 2027.
 
 ## Current milestone
 
-Milestone 7: reliable reconnecting and a switch for each device. The plan was approved on 1 January 2027. The code is done and tested with simulated devices. It has not been tried on real devices or a real change of network.
+Milestone 7: reliable reconnecting and a switch for each device. The plan was approved on 1 January 2027. The code is done and tested with simulated devices. It has not been tried on real devices or a real change of network: on 1 January 2027 those tests were put off, so `m7` is not tagged yet.
 
 Milestones 0 to 6 are done and version 0.1.0 is public.
 
@@ -35,7 +35,8 @@ Milestones 0 to 6 are done and version 0.1.0 is public.
 
 1. Test Milestone 7 on a real Mac and PC: change networks, then turn devices off and on. Windows needs a build from GitHub Actions. Then tag `m7`.
 2. Add the switches and the Windows Firewall advice to the README when the version that has them is released.
-3. Plan Milestone 8, the website.
+3. Agree on the new app design, Milestone 9. It comes before the website, so that the website can use the same look.
+4. Plan Milestone 8, the website.
 
 ## Decisions
 
