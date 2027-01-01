@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::net::ToSocketAddrs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -49,12 +50,11 @@ fn computers_find_each_other_but_not_themselves() {
     assert!(found.address.parse::<std::net::Ipv4Addr>().is_ok());
 
     // An iPhone uses Apple's own lookup too, and a PC has only this name for it.
-    #[cfg(target_os = "macos")]
-    assert!(within_ten_seconds(|| {
-        use std::net::ToSocketAddrs;
-        let port_2 = (local_name("bbbbbbbb2"), 2).to_socket_addrs();
-        port_2.is_ok_and(|mut all| all.any(|a| a.ip().to_string() == found.address))
-    }));
+    let looked_up = || {
+        let addresses = (local_name("bbbbbbbb2"), 2).to_socket_addrs();
+        addresses.is_ok_and(|mut all| all.any(|a| a.ip().to_string() == found.address))
+    };
+    assert!(!cfg!(target_os = "macos") || within_ten_seconds(looked_up));
 
     drop(pc);
     assert!(
