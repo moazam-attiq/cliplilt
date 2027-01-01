@@ -1,27 +1,13 @@
-//! The History and Devices window.
+//! Devices and history, for the window.
 
 use std::sync::Arc;
 
 use cliplilt_clipboard::SystemClipboard;
 use cliplilt_core::{ClipSync, Clipboard, Devices, History};
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::State;
 
-const WINDOW: &str = "history";
-
-pub fn open(app: &AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window(WINDOW) {
-        return window.set_focus().map_err(|e| e.to_string());
-    }
-    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("history.html".into()))
-        .title("History and Devices")
-        .inner_size(520.0, 640.0)
-        .build()
-        .map_err(|e| format!("Could not open the window: {e}"))?;
-    window.set_focus().map_err(|e| e.to_string())
-}
-
-/// Everything the window shows. It asks again every second.
+/// The window asks for this again every second.
 #[tauri::command]
 pub async fn history(
     history: State<'_, Arc<History>>,

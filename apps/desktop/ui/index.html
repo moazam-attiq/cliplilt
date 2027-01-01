@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>ClipLilt</title>
+<link rel="stylesheet" href="app.css">
+<svg hidden>
+  <symbol id="laptop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></symbol>
+  <symbol id="iphone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="clip" viewBox="0 0 104 44">
+    <path fill="#16407f" fill-rule="evenodd" d="M37 16a15 15 0 0 1 30 0v6H37zM52 8.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11z"/>
+    <path fill="#1b4b99" d="M8 26a8 8 0 0 1 8-8h72a8 8 0 0 1 8 8l4 11a5 5 0 0 1-5 7H9a5 5 0 0 1-5-7z"/>
+    <path fill="#2f80ed" d="M10 25a5 5 0 0 1 5-5h74a5 5 0 0 1 5 5l2 7H8z"/>
+    <path stroke="#fff" stroke-opacity=".35" stroke-linecap="round" d="M17 22.500h70"/>
+  </symbol>
+</svg>
+
+<div class="app">
+  <nav class="rail" aria-labelledby="devices-title">
+    <h1 id="devices-title">Devices</h1>
+    <p id="no-devices" hidden>None yet. Link one to share what you copy</p>
+    <ul class="devices" id="devices"></ul>
+    <footer>
+      <button id="link"><svg class="i"><use href="#plus"/></svg>Link a device</button>
+      <label><span>Pause everything</span><input type="checkbox" role="switch" id="pause"></label>
+    </footer>
+  </nav>
+
+  <main id="home">
+    <div class="paused" id="paused" hidden><span>Paused. Nothing is saved, sent or received here</span><button class="main" id="resume">Resume</button></div>
+    <div class="held"><section class="sheet latest" aria-label="Latest copy">
+      <svg class="clip" aria-hidden="true"><use href="#clip"/></svg>
+      <p id="latest" dir="auto"></p>
+      <div><span id="from"></span><button class="onpaper" id="again" hidden><svg class="i"><use href="#copy"/></svg>Copy again</button></div>
+    </section></div>
+    <div class="tools">
+      <div class="search"><svg class="i"><use href="#search"/></svg><input type="search" id="words" placeholder="Search history" aria-label="Search history" autocomplete="off"></div>
+      <button class="quiet" id="clear">Clear history</button>
+    </div>
+    <div class="history" id="history"></div>
+    <p class="kept">The last 200 copies are kept on this computer only, unencrypted</p>
+  </main>
+
+  <main id="linking" hidden>
+    <div class="head">
+      <h1 id="link-title" tabindex="-1">Link a device</h1>
+      <div class="choice" id="choice" hidden><button id="as-computer">Computer</button><button id="as-phone">iPhone</button></div>
+      <button class="quiet" id="close">Done</button>
+    </div>
+
+    <div class="two" id="for-computer">
+      <section>
+        <h2>Show a code here</h2>
+        <p>On the other computer, open Link a device, choose <span id="name">this computer</span> and type this code</p>
+        <div class="held"><div class="sheet code" id="sheet">
+          <svg class="clip" aria-hidden="true"><use href="#clip"/></svg>
+          <output id="code"></output>
+          <small id="code-note">Works once, for 2 minutes</small>
+          <button class="onpaper" id="new-code">New code</button>
+        </div></div>
+      </section>
+      <section>
+        <h2>Or type the other computer's code</h2>
+        <p id="searching"></p>
+        <div class="found" id="found"></div>
+        <form id="form">
+          <label class="field" id="by-address" hidden><span>IP address of the other computer</span><input type="text" id="address" autocomplete="off"></label>
+          <label class="field"><span id="code-label">Code shown on the other computer</span><input type="text" id="other-code" inputmode="numeric" maxlength="12" placeholder="0000 0000" autocomplete="off"></label>
+          <div class="row"><button class="main" id="submit">Link</button><button type="button" class="quiet" id="manual">Use an IP address</button></div>
+          <p class="result" id="result" role="status"></p>
+        </form>
+      </section>
+    </div>
+
+    <div id="for-phone" hidden>
+      <ol class="steps"><li id="s1"><b>1</b>Trust this Mac</li><li id="s2"><b>2</b>Add the Shortcuts</li></ol>
+      <div class="two phone">
+        <div class="held"><div class="sheet qr">
+          <svg class="clip" aria-hidden="true"><use href="#clip"/></svg>
+          <div id="qr"></div>
+          <p id="scan">Scan with the iPhone's camera</p>
+        </div></div>
+        <section id="step1">
+          <h2>On the iPhone</h2>
+          <ol class="todo">
+            <li>Open the page in <strong>Safari</strong> and download the certificate</li>
+            <li>In Settings, open General, then <strong>VPN &amp; Device Management</strong>. Check the fingerprint below, then install ClipLilt Root</li>
+            <li>In General, About, <strong>Certificate Trust Settings</strong>, turn it on</li>
+          </ol>
+          <div class="print"><h3>Stop if the iPhone shows a different fingerprint</h3><p id="fingerprint"></p></div>
+          <button class="main" id="next">It's turned on, continue</button>
+        </section>
+        <section id="step2" hidden>
+          <h2>On the iPhone</h2>
+          <ol class="todo">
+            <li>If Safari shows a warning, stop and go back to step 1</li>
+            <li>Tap <strong>Copy</strong> to copy your private setup value</li>
+            <li>Tap <strong>Add Send</strong>, then <strong>Add Receive</strong>, and paste the value each time you're asked</li>
+          </ol>
+          <div class="row"><button class="main" id="finish">Done</button><button class="quiet" id="back">Back to step 1</button></div>
+          <p class="note"><strong>Keep this code private.</strong> It gives access to your clipboard, and stops working when you leave this screen or after 10 minutes</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<p id="toast" role="status"></p>
+<script src="app.js"></script>
+</html>

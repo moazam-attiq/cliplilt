@@ -4,7 +4,9 @@ Updated 1 January 2027.
 
 ## Current milestone
 
-Milestone 7: reliable reconnecting and a switch for each device. The plan was approved on 1 January 2027. The code is done and tested with simulated devices. It has not been tried on real devices or a real change of network: on 1 January 2027 those tests were put off, so `m7` is not tagged yet.
+Milestone 9: the new app design. The design and plan were approved on 1 January 2027. The code is done. In a debug run on the development Mac, each screen opened and closed the setup port as it should. Nobody has used the new window on a real Mac or PC yet.
+
+Still open from before, Milestone 7: reliable reconnecting and a switch for each device. The plan was approved on 1 January 2027. The code is done and tested with simulated devices. It has not been tried on real devices or a real change of network: on 1 January 2027 those tests were put off, so `m7` is not tagged yet.
 
 Milestones 0 to 6 are done and version 0.1.0 is public.
 
@@ -29,14 +31,15 @@ Milestones 0 to 6 are done and version 0.1.0 is public.
 - Both ready-made Shortcuts were added from the setup page on a real iPhone, and sending, receiving and the Pause message worked (confirmed 30 December 2026). The iCloud links hold no address or token.
 - Milestone 6: someone new installed ClipLilt and added both Shortcuts using only the README (confirmed 31 December 2026, tag `m6`).
 - Milestone 7 code: a direct search for paired computers when mDNS is blocked (3.2 seconds for a home network), a switch for each device with its state shown on both sides, and a shared copy count so that turning one pair off does not disturb the others.
+- Milestone 9 code: one window for devices, history and linking replaces three. The menu opens its screens, and Pause is in the window too. Leaving a linking screen ends its code at once.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
 1. Test Milestone 7 on a real Mac and PC: change networks, then turn devices off and on. Windows needs a build from GitHub Actions. Then tag `m7`.
-2. Add the switches and the Windows Firewall advice to the README when the version that has them is released.
-3. Agree on the new app design, Milestone 9. It comes before the website, so that the website can use the same look.
-4. Plan Milestone 8, the website.
+2. Try the new window on a real Mac and PC, in the same sitting as the Milestone 7 tests. Then tag `m9`.
+3. When the next version is released, add the switches, the Windows Firewall advice and the new menu names to `README.md` and `shortcuts/README.md`. Both still describe 0.1.0.
+4. Plan Milestone 8, the website. It uses the look of the app.
 
 ## Decisions
 
@@ -55,7 +58,9 @@ Milestones 0 to 6 are done and version 0.1.0 is public.
 - The server certificate is made new at each start, so nothing has to renew it.
 - TLS uses `aws-lc-rs`, because rustls has deprecated `ring`. The `time` crate sets certificate dates.
 - Copy Send URL and Copy Receive URL left the menu, since the setup page shows the addresses.
-- All windows are plain HTML, with no React and no build step.
+- The window is plain HTML, with no React and no build step. Its look is a clipboard: a sheet of paper under the icon's blue clip, with everything else in quiet greys.
+- The app says "link" where the code and the blueprint say "pair".
+- New copies made on a Mac are saved as "This Mac". Older ones still say "Mac".
 - Pause covers everything. Since Milestone 7 each device also has its own switch.
 - The certificate page must be opened in Safari. Chrome on the iPhone saved the certificate as a file and offered no install prompt (seen 29 December 2026).
 - The ready-made Shortcuts ask for one value holding the address and token. They are not prefilled, because signing them for anyone sends Apple a copy with the token. `shortcuts/build.py` makes them.

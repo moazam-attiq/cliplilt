@@ -19,12 +19,13 @@ Two parts of the original idea are cut on purpose. A React Native app cannot rea
 
 ### After version 1
 
-Agreed on 1 January 2027. The table above describes version 1. These parts of it change, in the order of milestones 7 to 13:
+Agreed on 1 January 2027. The table above describes version 1. These parts of it change, in milestones 7 to 13:
 
 - A switch for each device, next to the Pause for everything.
 - The iPhone can connect to a Windows PC too.
 - An Android app. Android lets no app read the clipboard in the background, so sending needs a tap there.
 - Pictures, then videos, after everything else.
+- One window with a new design, in place of three.
 - A website on GitHub Pages, in this repo.
 
 Still left out: Linux, a remote relay or cloud account, multiple users, and a native iPhone app.
@@ -52,7 +53,7 @@ All logic lives in the Rust core, so it can be tested without a screen or a real
 | Part | Choice | Why |
 | --- | --- | --- |
 | Desktop shell | Tauri 2 | One codebase for Mac and Windows, with a Rust back end |
-| Interface | Plain HTML, CSS and JavaScript | A few small windows need no framework or build step |
+| Interface | Plain HTML, CSS and JavaScript | One small window needs no framework or build step |
 | Networking | tokio, axum, rustls | One server handles Shortcuts and computer-to-computer sync |
 | Discovery | mDNS (Bonjour), then a direct search of nearby addresses | Devices are recognised by their key, so a changed IP address breaks nothing, even where mDNS is blocked |
 | History | SQLite | One local file, no setup |
@@ -74,7 +75,7 @@ Every device is paired once and gets its own credential, so removing one never a
 
 ### iPhone
 
-1. The Mac shows two QR codes in one window. The setup pages exist only while that window is open, for 10 minutes at most.
+1. The Mac shows two QR codes, one step at a time. The setup pages exist only while that screen is open, for 10 minutes at most.
 2. The first code opens a page over plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the Mac, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
 3. The second code opens a page over HTTPS, which proves the certificate works. It gives one value to copy, which holds the Mac’s address and this iPhone’s token. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
 4. The page has buttons that add ready-made Shortcuts, and an [import question](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in each asks for the copied value. The separate values are there too, for building them by hand. Downloading them needs internet once. The token is never saved in a shared Shortcut, because Apple receives a copy.
@@ -133,7 +134,7 @@ The iPhone API keeps the prototype’s request and response shapes. Only the add
 | `/pair` (WebSocket) | 8766, HTTP | Computers | SPAKE2 exchange while pairing |
 | `/peer` (WebSocket) | 8767, mutual TLS | Computers | Live clip exchange |
 
-Port 8766 is closed except while a pairing screen is open. iPhone setup and computer pairing share it, so only one of them can be open at a time.
+Port 8766 is closed except while a linking screen is open. iPhone setup and computer pairing share it, so opening one ends the other. Leaving the screen or closing the window ends both.
 
 Errors return `{"ok": false, "error": "…"}`:
 
@@ -189,7 +190,7 @@ History is stored unencrypted in the user’s app data folder in version 1, so i
 cliplilt/
   crates/core/        sync rules, pairing, storage, server
   crates/clipboard/   Mac and Windows clipboard adapters
-  apps/desktop/       Tauri shell and its windows
+  apps/desktop/       Tauri shell and its window
   shortcuts/          the script that makes Send and Receive, and a guide
   prototype/          the Python server that proved the idea
   docs/               protocol notes and diagram
@@ -197,7 +198,7 @@ cliplilt/
 
 ## Milestones
 
-Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 5, 3, 6. Milestone 4 comes early because it replaces plain HTTP, and milestone 5 comes before 3 because it needs no Windows PC. Windows gets history and Pause with milestone 3, when it starts reading its clipboard. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b. Milestones 7 to 13 follow in number order.
+Each milestone ends with something usable, so the project can stop at any point and still work. The build order is 1, 4, 2, 5, 3, 6. Milestone 4 comes early because it replaces plain HTTP, and milestone 5 comes before 3 because it needs no Windows PC. Windows gets history and Pause with milestone 3, when it starts reading its clipboard. Milestone 2 has two parts: 2a is the pairing code and its tests, and 2b is the Windows app and the pairing screens. `m2` is tagged after 2b. Then come 7, 9, 8 and 10 to 13. Milestone 9 comes before 8 so that the website can use the same look.
 
 | # | Build | Done when |
 | --- | --- | --- |
@@ -210,7 +211,7 @@ Each milestone ends with something usable, so the project can stop at any point 
 | 6 | Release, ready-made Shortcut links and portfolio page | A stranger can understand it from the README, install it from GitHub Releases and add both Shortcuts from the setup page. **Done 31 Dec 2026.** |
 | 7 | Reliable reconnecting and a switch for each device | A paired Mac and PC move to another network and sync again within 30 seconds without pairing. With three computers, turning one off leaves the other two syncing |
 | 8 | Website on GitHub Pages | A visitor sees what ClipLilt does, why it was needed and how it works, and can reach the downloads |
-| 9 | New app design for Windows and Mac | One window holds devices, history and linking, with the two QR codes as clear steps |
+| 9 | New app design for Windows and Mac | One window holds devices, history and linking, with the two QR codes as clear steps. Checked on a real Mac and PC |
 | 10 | iPhone to Windows | Send and Receive work with a PC and no Mac |
 | 11 | Android app | Text moves both ways with Windows and Mac |
 | 12 | Pictures | They copy between all devices |

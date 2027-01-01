@@ -25,7 +25,7 @@ Read first, in full:
 
 ## How to work
 
-- One milestone at a time, in the blueprint's build order: 1, 4, 2, 5, 3, 6, then 7 to 13. Stop at the end of each one and wait to be told to start the next.
+- One milestone at a time, in the blueprint's build order: 1, 4, 2, 5, 3, 6, 7, 9, 8, then 10 to 13. Stop at the end of each one and wait to be told to start the next.
 - Start each milestone with a short plan: files, dependencies with a reason for each, and anything unclear. Wait for an OK, then build it.
 - Keep it simple. Direct code, no abstractions for features that don't exist yet. The one planned interface is the clipboard, so tests can use a fake one.
 - If the blueprint is wrong or blocks the work, say so and suggest a fix. Once agreed, update the blueprint in the same commit as the code.

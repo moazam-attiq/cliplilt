@@ -7,6 +7,7 @@ mod history;
 #[cfg(target_os = "macos")]
 mod iphone;
 mod pairing;
+mod window;
 
 use std::error::Error;
 use std::io;
@@ -18,27 +19,42 @@ use cliplilt_clipboard::SystemClipboard;
 use cliplilt_core::{ClipSync, Devices, History};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{App, AppHandle, Manager, RunEvent, Wry};
+use tauri::{App, AppHandle, Manager, RunEvent, State, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
 /// Debug builds keep to themselves, so they can run next to the installed app.
 const DEV: bool = cfg!(debug_assertions);
 /// How history names copies made on this computer.
 const SOURCE: &str = if cfg!(target_os = "macos") {
-    "Mac"
+    "This Mac"
 } else {
     "This PC"
 };
 const DATABASE: &str = if DEV { "dev.sqlite" } else { "cliplilt.sqlite" };
-/// Used by iPhone setup and by computer pairing, one at a time.
+/// Used for linking an iPhone or a computer, one at a time.
 const SETUP_PORT: u16 = if DEV { 18766 } else { 8766 };
 const PEER_PORT: u16 = if DEV { 18767 } else { 8767 };
 
-/// What the menu controls once everything has started.
-struct Running {
+/// Pausing starts here, from the menu or the window, so both always agree.
+struct Pause {
     devices: Arc<Devices>,
-    #[cfg(target_os = "macos")]
-    iphone: iphone::Iphone,
+    check: CheckMenuItem<Wry>,
+    status: MenuItem<Wry>,
+}
+
+impl Pause {
+    fn set(&self, on: bool) -> Result<(), String> {
+        let changed = self.devices.set_paused(on);
+        let _ = self.check.set_checked(on == changed.is_ok());
+        changed.map_err(|e| format!("Could not change Pause: {e}"))?;
+        let _ = self.status.set_text(running_text(on));
+        Ok(())
+    }
+}
+
+#[tauri::command]
+async fn set_paused(pause: State<'_, Pause>, paused: bool) -> Result<(), String> {
+    pause.set(paused)
 }
 
 fn main() {
@@ -47,6 +63,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pairing::overview,
             pairing::new_code,
+            pairing::close_setup,
+            #[cfg(target_os = "macos")]
+            iphone::new_phone,
+            set_paused,
             pairing::pair_with,
             pairing::remove,
             pairing::set_enabled,
@@ -77,7 +97,7 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     let running = started.is_ok();
     let paused = started
         .as_ref()
-        .is_ok_and(|r| r.devices.paused().unwrap_or(true));
+        .is_ok_and(|devices| devices.paused().unwrap_or(true));
     let status_text = match &started {
         Ok(_) => running_text(paused),
         Err(message) => message,
@@ -97,13 +117,21 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     let pause = check("pause", "Pause", running, paused)?;
     menu.append(&pause)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-    menu.append(&item("history", "History and Devices…", running)?)?;
+    menu.append(&item("open", "Open ClipLilt", running)?)?;
+    menu.append(&item("computer", "Link a Computer…", running)?)?;
     #[cfg(target_os = "macos")]
-    menu.append(&item("iphone", "Set Up iPhone…", running)?)?;
-    menu.append(&item("pair", "Pair a Computer…", running)?)?;
+    menu.append(&item("phone", "Link an iPhone…", running)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&login)?;
     menu.append(&item("quit", "Quit ClipLilt", true)?)?;
+
+    if let Ok(devices) = started {
+        app.manage(Pause {
+            devices,
+            check: pause.clone(),
+            status: status.clone(),
+        });
+    }
 
     let tray = TrayIconBuilder::new().tooltip("ClipLilt").menu(&menu);
     #[cfg(target_os = "macos")]
@@ -111,29 +139,16 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     #[cfg(not(target_os = "macos"))]
     let tray = tray.icon(tauri::include_image!("icons/tray-color.png"));
     tray.on_menu_event(move |app, event| {
-        let result = match (event.id().as_ref(), &started) {
-            ("quit", _) => {
+        let result = match event.id().as_ref() {
+            "quit" => {
                 app.exit(0);
                 Ok(())
             }
-            ("login", _) => toggle_login(app, &login),
-            ("pair", Ok(_)) => pairing::open(app),
-            #[cfg(target_os = "macos")]
-            ("iphone", Ok(running)) => running.iphone.open_setup(app),
-            ("history", Ok(_)) => history::open(app),
-            ("pause", Ok(running)) => {
-                let on = pause.is_checked().unwrap_or(true);
-                match running.devices.set_paused(on) {
-                    Ok(()) => {
-                        let _ = status.set_text(running_text(on));
-                        Ok(())
-                    }
-                    Err(e) => {
-                        let _ = pause.set_checked(!on);
-                        Err(format!("Could not change Pause: {e}"))
-                    }
-                }
-            }
+            "login" => toggle_login(app, &login),
+            "open" => window::open(app, ""),
+            screen @ ("computer" | "phone") => window::open(app, screen),
+            // The system has already changed the tick.
+            "pause" => app.state::<Pause>().set(pause.is_checked().unwrap_or(true)),
             _ => Ok(()),
         };
         if let Err(message) = result {
@@ -153,7 +168,7 @@ fn running_text(paused: bool) -> &'static str {
 }
 
 /// Starts everything, or returns a message for the menu.
-fn start(app: &App) -> Result<Running, String> {
+fn start(app: &App) -> Result<Arc<Devices>, String> {
     // Ports come first, so a second copy of the app stops here and changes nothing.
     let advice = "Quit the other copy or server, then reopen ClipLilt.";
     let peers = listen(PEER_PORT, advice)?;
@@ -174,11 +189,9 @@ fn start(app: &App) -> Result<Running, String> {
     app.manage(sync.clone());
     let watching = sync.clone();
     std::thread::spawn(move || watching.watch());
-    Ok(Running {
-        #[cfg(target_os = "macos")]
-        iphone: iphone::Iphone::start(phones, devices.clone(), sync)?,
-        devices,
-    })
+    #[cfg(target_os = "macos")]
+    app.manage(iphone::Iphone::start(phones, devices.clone(), sync)?);
+    Ok(devices)
 }
 
 fn listen(port: u16, advice: &str) -> Result<TcpListener, String> {
