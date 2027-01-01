@@ -47,7 +47,7 @@
   <main id="linking" hidden>
     <div class="head">
       <h1 id="link-title" tabindex="-1">Link a device</h1>
-      <div class="choice" id="choice" hidden><button id="as-computer">Computer</button><button id="as-phone">iPhone</button></div>
+      <div class="choice" id="choice"><button id="as-computer">Computer</button><button id="as-phone">iPhone</button></div>
       <button class="quiet" id="close">Done</button>
     </div>
 
@@ -76,7 +76,7 @@
     </div>
 
     <div id="for-phone" hidden>
-      <ol class="steps"><li id="s1"><b>1</b>Trust this Mac</li><li id="s2"><b>2</b>Add the Shortcuts</li></ol>
+      <ol class="steps"><li id="s1"><b>1</b>Trust this computer</li><li id="s2"><b>2</b>Add the Shortcuts</li></ol>
       <div class="two phone">
         <div class="held"><div class="sheet qr">
           <svg class="clip" aria-hidden="true"><use href="#clip"/></svg>
@@ -92,6 +92,7 @@
           </ol>
           <div class="print"><h3>Stop if the iPhone shows a different fingerprint</h3><p id="fingerprint"></p></div>
           <button class="main" id="next">It's turned on, continue</button>
+          <p class="note" id="firewall" hidden>If the page doesn't open, allow ClipLilt on <strong>private networks</strong> in Windows Firewall, and check that this Wi-Fi is set to private</p>
         </section>
         <section id="step2" hidden>
           <h2>On the iPhone</h2>

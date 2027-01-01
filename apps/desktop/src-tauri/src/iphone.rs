@@ -1,4 +1,4 @@
-//! The iPhone side, which only the Mac has: its HTTPS server and setup.
+//! The iPhone side: its HTTPS server and setup.
 
 use std::error::Error;
 use std::net::TcpListener;
@@ -6,7 +6,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cliplilt_core::{ClipSync, Devices, Root, Server};
+use cliplilt_core::{ClipSync, Devices, Root, Server, local_name};
 use qrcode::QrCode;
 use qrcode::render::svg;
 use serde_json::{Value, json};
@@ -15,6 +15,7 @@ use tauri::State;
 use crate::pairing::Shared;
 use crate::{DEV, SETUP_PORT, secret};
 
+const MAC: bool = cfg!(target_os = "macos");
 pub const PORT: u16 = if DEV { 18765 } else { 8765 };
 const SETUP_LIFETIME: Duration = Duration::from_secs(10 * 60);
 
@@ -30,7 +31,7 @@ impl Iphone {
         devices: Arc<Devices>,
         sync: ClipSync,
     ) -> Result<Self, String> {
-        let host = local_host()?;
+        let host = local_host(&devices)?;
         let pem = secret("root", || Ok(Root::generate()?.secret_pem().into()))?;
         let root = Root::from_secret_pem(&pem)
             .map_err(|e| format!("The saved certificate is damaged: {e}"))?;
@@ -60,6 +61,9 @@ impl Drop for Open {
 /// Opens setup and returns its two QR codes.
 #[tauri::command]
 pub async fn new_phone(iphone: State<'_, Iphone>, pairing: Shared<'_>) -> Result<Value, String> {
+    if !MAC && !pairing.announced() {
+        return Err("An iPhone can't find this PC on the network. Reopen ClipLilt".into());
+    }
     let failed = |e: &dyn Error| format!("Could not open setup: {e}");
     pairing
         .use_setup_port(|listener| {
@@ -85,8 +89,15 @@ pub async fn new_phone(iphone: State<'_, Iphone>, pairing: Shared<'_>) -> Result
         .await
 }
 
-/// This Mac's `.local` name, which keeps working when its IP address changes.
-fn local_host() -> Result<String, String> {
+/// A `.local` name, which keeps working when the IP address changes. A Mac has its
+/// own. Windows may not answer to one, so a PC uses the name ClipLilt announces.
+fn local_host(devices: &Devices) -> Result<String, String> {
+    if !MAC {
+        let id = devices.own_id();
+        return id
+            .map(|id| local_name(&id))
+            .map_err(|e| format!("Problem with the device list: {e}"));
+    }
     let output = Command::new("/usr/sbin/scutil")
         .args(["--get", "LocalHostName"])
         .output();

@@ -4,7 +4,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod history;
-#[cfg(target_os = "macos")]
 mod iphone;
 mod pairing;
 mod window;
@@ -64,7 +63,6 @@ fn main() {
             pairing::overview,
             pairing::new_code,
             pairing::close_setup,
-            #[cfg(target_os = "macos")]
             iphone::new_phone,
             set_paused,
             pairing::pair_with,
@@ -119,7 +117,6 @@ fn build_menu(app: &App) -> Result<(), Box<dyn Error>> {
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&item("open", "Open ClipLilt", running)?)?;
     menu.append(&item("computer", "Link a Computer…", running)?)?;
-    #[cfg(target_os = "macos")]
     menu.append(&item("phone", "Link an iPhone…", running)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&login)?;
@@ -172,7 +169,6 @@ fn start(app: &App) -> Result<Arc<Devices>, String> {
     // Ports come first, so a second copy of the app stops here and changes nothing.
     let advice = "Quit the other copy or server, then reopen ClipLilt.";
     let peers = listen(PEER_PORT, advice)?;
-    #[cfg(target_os = "macos")]
     let phones = listen(iphone::PORT, advice)?;
 
     let database = database(app).map_err(|e| format!("Cannot use the app data folder: {e}"))?;
@@ -189,7 +185,6 @@ fn start(app: &App) -> Result<Arc<Devices>, String> {
     app.manage(sync.clone());
     let watching = sync.clone();
     std::thread::spawn(move || watching.watch());
-    #[cfg(target_os = "macos")]
     app.manage(iphone::Iphone::start(phones, devices.clone(), sync)?);
     Ok(devices)
 }

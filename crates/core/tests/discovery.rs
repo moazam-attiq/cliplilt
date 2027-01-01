@@ -5,7 +5,7 @@ mod common;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use cliplilt_core::{Computer, Devices, Discovery, Identity};
+use cliplilt_core::{Computer, Devices, Discovery, Identity, local_name};
 use common::{FakeClipboard, device_from};
 
 fn computer(id: &str, name: &str) -> Computer {
@@ -47,6 +47,14 @@ fn computers_find_each_other_but_not_themselves() {
     assert_eq!((found.id.as_str(), found.port), ("bbbbbbbb2", 2));
     assert!(long_name.starts_with(&found.name) && !found.name.is_empty());
     assert!(found.address.parse::<std::net::Ipv4Addr>().is_ok());
+
+    // An iPhone uses Apple's own lookup too, and a PC has only this name for it.
+    #[cfg(target_os = "macos")]
+    assert!(within_ten_seconds(|| {
+        use std::net::ToSocketAddrs;
+        let port_2 = (local_name("bbbbbbbb2"), 2).to_socket_addrs();
+        port_2.is_ok_and(|mut all| all.any(|a| a.ip().to_string() == found.address))
+    }));
 
     drop(pc);
     assert!(

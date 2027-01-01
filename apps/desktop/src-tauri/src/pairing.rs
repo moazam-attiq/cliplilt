@@ -114,6 +114,11 @@ impl Pairing {
         Ok(value)
     }
 
+    /// Whether others can find this computer by the name ClipLilt gives it.
+    pub fn announced(&self) -> bool {
+        self.discovery.is_some()
+    }
+
     fn found(&self) -> Vec<cliplilt_core::Found> {
         self.discovery.as_ref().map_or(vec![], Discovery::found)
     }
@@ -134,7 +139,6 @@ pub async fn overview(pairing: Shared<'_>) -> Result<Value, String> {
         "message": *pairing.message(),
         "found": found,
         "searching": pairing.discovery.is_some(),
-        "phones": cfg!(target_os = "macos"),
     }))
 }
 

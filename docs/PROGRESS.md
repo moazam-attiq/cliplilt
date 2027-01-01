@@ -4,7 +4,7 @@ Updated 1 January 2027.
 
 ## Current milestone
 
-None in progress. Milestone 10, iPhone to Windows, is planned next and waits for an OK.
+Milestone 10: iPhone to Windows. The plan was approved on 1 January 2027 and the code is done. A debug copy on the development Mac, made to behave like a PC, answered over the PC’s `.local` name: the certificate page opened, and a client that trusted the certificate got in. It has not been built on Windows or tried with a real PC and iPhone yet.
 
 Still open from before, Milestone 9: the new app design. The design and plan were approved on 1 January 2027. The code is done. In a debug run on the development Mac, each screen opened and closed the setup port as it should. Nobody has used the new window on a real Mac or PC yet.
 
@@ -35,14 +35,16 @@ Milestones 0 to 6 and 8 are done and version 0.1.0 is public.
 - Milestone 7 code: a direct search for paired computers when mDNS is blocked (3.2 seconds for a home network), a switch for each device with its state shown on both sides, and a shared copy count so that turning one pair off does not disturb the others.
 - Milestone 9 code: one window for devices, history and linking replaces three. The menu opens its screens, and Pause is in the window too. Leaving a linking screen ends its code at once.
 - Milestone 8: the website is live at <https://moazam-attiq.github.io/cliplilt/> (confirmed 1 January 2027, tag `m8`). Without signing in, the page, the animation and every link work.
+- Milestone 10 code: the iPhone server, menu item and linking screen now work on Windows too. macOS’s own lookup finds the name a PC announces.
 - Milestone 5 code: history, the History and Devices window, and a Pause that is remembered.
 
 ## Next
 
 1. Test Milestone 7 on a real Mac and PC: change networks, then turn devices off and on. Windows needs a build from GitHub Actions. Then tag `m7`.
 2. Try the new window on a real Mac and PC, in the same sitting as the Milestone 7 tests. Then tag `m9`.
-3. When the next version is released, add the switches, the Windows Firewall advice and the new menu names to `README.md` and `shortcuts/README.md`. Both still describe 0.1.0.
-4. Milestone 10: let an iPhone link with a Windows PC.
+3. When the next version is released, add the switches, the Windows Firewall advice, the new menu names and iPhone to Windows to `README.md`, `shortcuts/README.md` and the website. All three still describe 0.1.0.
+4. Test Milestone 10 with a real iPhone and PC while the Mac is off, in the same sitting. Then tag `m10`.
+5. Plan Milestone 11, the Android app.
 
 ## Decisions
 

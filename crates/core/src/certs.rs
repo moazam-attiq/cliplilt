@@ -151,6 +151,8 @@ mod tests {
         let loaded = Root::from_secret_pem(root.secret_pem()).unwrap();
         assert_eq!(loaded.fingerprint(), root.fingerprint());
         assert_eq!(root.fingerprint().len(), 32 * 3 - 1);
+        // Windows Credential Manager holds 2,560 bytes of UTF-16.
+        assert!(root.secret_pem().len() <= 1280);
         // A certificate signed after reloading still chains to the installed root.
         let mixed = Root {
             cert: root.cert.clone(),

@@ -15,7 +15,7 @@ mod wire;
 
 pub use certs::Root;
 pub use devices::{Device, Devices, Peer};
-pub use discovery::{Discovery, Found};
+pub use discovery::{Discovery, Found, local_name};
 pub use history::{Clip, History};
 pub use identity::{Computer, Identity};
 pub use server::{MAX_BYTES, Server};

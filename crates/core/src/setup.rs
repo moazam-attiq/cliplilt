@@ -99,7 +99,7 @@ pub(crate) async fn token_page(State(server): State<Server>, Path(code): Path<St
         }
         Ok(None) => respond(error(
             StatusCode::NOT_FOUND,
-            "setup is closed, open it again on the Mac",
+            "setup is closed, open it again on the computer",
         )),
         Err(_) => respond(error(
             StatusCode::INTERNAL_SERVER_ERROR,

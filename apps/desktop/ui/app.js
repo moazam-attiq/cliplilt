@@ -253,7 +253,6 @@ function route() {
 async function refreshLinking() {
   if (!screen()) return
   const now = await invoke('overview')
-  get('choice').hidden = !now.phones
   get('name').textContent = now.name
   if (now.message && screen() === 'computer') showCode('', now.message)
   if (now.message && screen() === 'phone' && codes) endCodes(now.message)
@@ -313,6 +312,7 @@ get('new-code').onclick = start
 get('next').onclick = () => step(2)
 get('back').onclick = () => step(1)
 window.onhashchange = route
+get('firewall').hidden = !navigator.userAgent.includes('Windows')
 
 route()
 refresh()

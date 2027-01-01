@@ -214,9 +214,9 @@ fn escaped_unicode_is_decoded() {
 #[test]
 fn pull_without_text_is_404() {
     let s = start();
-    assert_eq!(s.get("pull"), (404, error("Mac clipboard has no text")));
+    assert_eq!(s.get("pull"), (404, error("the clipboard has no text")));
     s.set("");
-    assert_eq!(s.get("pull"), (404, error("Mac clipboard has no text")));
+    assert_eq!(s.get("pull"), (404, error("the clipboard has no text")));
 }
 
 #[test]

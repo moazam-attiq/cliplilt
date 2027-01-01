@@ -22,7 +22,7 @@ Two parts of the original idea are cut on purpose. A React Native app cannot rea
 Agreed on 1 January 2027. The table above describes version 1. These parts of it change, in milestones 7 to 13:
 
 - A switch for each device, next to the Pause for everything.
-- The iPhone can connect to a Windows PC too.
+- The iPhone can connect to a Windows PC too. Each pair of Shortcuts belongs to one computer.
 - An Android app. Android lets no app read the clipboard in the background, so sending needs a tap there.
 - Pictures, then videos, after everything else.
 - One window with a new design, in place of three.
@@ -32,7 +32,7 @@ Still left out: Linux, a remote relay or cloud account, multiple users, and a na
 
 ## Architecture
 
-There is no central server. Each computer runs the full app, and the iPhone talks to one home computer, which passes clips on to the other.
+There is no central server. Each computer runs the full app, and the iPhone talks to one home computer, which passes clips on to the others. The diagram shows a Mac as the home computer. Since milestone 10 it can be a Windows PC too.
 
 ```mermaid
 flowchart LR
@@ -48,7 +48,7 @@ flowchart LR
   macCore <-->|clips over mutual TLS| winCore
 ```
 
-All logic lives in the Rust core, so it can be tested without a screen or a real clipboard. The Mac is the home computer because the Shortcuts already point to it. If it is asleep, the iPhone cannot send or receive.
+All logic lives in the Rust core, so it can be tested without a screen or a real clipboard. The home computer is the one that linked the iPhone. If it is asleep, the iPhone cannot send or receive.
 
 | Part | Choice | Why |
 | --- | --- | --- |
@@ -75,12 +75,12 @@ Every device is paired once and gets its own credential, so removing one never a
 
 ### iPhone
 
-1. The Mac shows two QR codes, one step at a time. The setup pages exist only while that screen is open, for 10 minutes at most.
-2. The first code opens a page over plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the Mac, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
-3. The second code opens a page over HTTPS, which proves the certificate works. It gives one value to copy, which holds the Mac’s address and this iPhone’s token. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
+1. The computer shows two QR codes, one step at a time. The setup pages exist only while that screen is open, for 10 minutes at most.
+2. The first code opens a page over plain HTTP, so it offers only ClipLilt’s root certificate. Install it, compare its fingerprint with the one on the computer, then turn it on in [Certificate Trust Settings](https://developer.apple.com/library/content/qa/qa1948/_index.html).
+3. The second code opens a page over HTTPS, which proves the certificate works. It gives one value to copy, which holds the computer’s address and this iPhone’s token. Its one-time code is only in the QR code, so it never crosses the network unencrypted.
 4. The page has buttons that add ready-made Shortcuts, and an [import question](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios) in each asks for the copied value. The separate values are there too, for building them by hand. Downloading them needs internet once. The token is never saved in a shared Shortcut, because Apple receives a copy.
 
-The Shortcuts then use `https://<mac-name>.local:8765`, so a changed IP address no longer breaks them.
+The Shortcuts then use the computer’s `.local` name with port 8765, so a changed IP address no longer breaks them. A Mac uses its own name. Windows may not answer to one, so a PC uses `cliplilt-<start of its device ID>.local`, which ClipLilt announces itself. The iPhone finds it only while ClipLilt is open and the firewall lets it answer.
 
 ### Rules
 
@@ -96,7 +96,7 @@ An iPhone Shortcut accepted these settings on 29 December 2026.
 
 - **Keys:** P-256 for both certificates.
 - **Root:** `CA:TRUE, pathlen:0`, with a critical name constraint that permits only `local`. Since 31 December 2026 it also excludes every IPv4 and IPv6 address. A real iPhone accepts it.
-- **Server:** the Mac’s `.local` name as the subject alternative name, with `serverAuth` usage.
+- **Server:** the computer’s `.local` name as the subject alternative name, with `serverAuth` usage.
 
 The tested certificates lasted 30 days. The app issues itself a new 1-year server certificate each time it starts, under a root that lasts 10 years.
 
@@ -126,8 +126,8 @@ The iPhone API keeps the prototype’s request and response shapes. Only the add
 
 | Endpoint | Port | Used by | Purpose |
 | --- | --- | --- | --- |
-| `POST /push` | 8765, HTTPS | iPhone | Takes `{"text": "…"}`, writes it to the Mac’s clipboard and syncs it to Windows |
-| `GET /pull` | 8765, HTTPS | iPhone | Returns the Mac’s current clipboard as `{"ok": true, "text": "…"}` |
+| `POST /push` | 8765, HTTPS | iPhone | Takes `{"text": "…"}`, writes it to this computer’s clipboard and syncs it to the others |
+| `GET /pull` | 8765, HTTPS | iPhone | Returns this computer’s current clipboard as `{"ok": true, "text": "…"}` |
 | `GET /ping` | 8765, HTTPS | iPhone | Checks the connection |
 | `GET /setup/<one-time code>` | 8765, HTTPS | iPhone | Shows the token and addresses while pairing |
 | `GET /setup` and `/setup/root.cer` | 8766, HTTP | iPhone | Offers the root certificate while pairing |

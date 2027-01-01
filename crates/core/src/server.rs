@@ -112,7 +112,7 @@ impl Server {
             Ok(Some(text)) if !text.is_empty() => {
                 (StatusCode::OK, json!({"ok": true, "text": text}))
             }
-            Ok(_) => error(StatusCode::NOT_FOUND, "Mac clipboard has no text"),
+            Ok(_) => error(StatusCode::NOT_FOUND, "the clipboard has no text"),
         }
     }
 

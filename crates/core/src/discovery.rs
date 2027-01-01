@@ -23,6 +23,16 @@ pub struct Found {
     pub port: u16,
 }
 
+fn short_id(id: &str) -> &str {
+    &id[..id.len().min(16)]
+}
+
+/// The `.local` name `Discovery` announces for a computer. It always leads to the
+/// current IP address.
+pub fn local_name(id: &str) -> String {
+    format!("cliplilt-{}.local", short_id(id))
+}
+
 /// Announces this computer and collects others for as long as it is kept.
 pub struct Discovery {
     daemon: ServiceDaemon,
@@ -33,12 +43,11 @@ impl Discovery {
     /// `service` is a type such as `_cliplilt._tcp.local.`.
     pub fn start(computer: &Computer, service: &str, port: u16) -> Result<Self, mdns_sd::Error> {
         let (id, name) = (&computer.identity.id, &computer.identity.name);
-        let short_id = &id[..id.len().min(16)];
         let name = &name[..name.floor_char_boundary(MAX_NAME_BYTES)];
         let info = ServiceInfo::new(
             service,
-            short_id,
-            &format!("cliplilt-{short_id}.local."),
+            short_id(id),
+            &format!("{}.", local_name(id)),
             "",
             port,
             &[("id", id.as_str()), ("name", name)][..],
