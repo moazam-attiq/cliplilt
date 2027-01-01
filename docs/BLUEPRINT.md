@@ -211,7 +211,7 @@ Each milestone ends with something usable, so the project can stop at any point 
 | 5 | History, pause and unpair screens | Search finds a clip, and an unpaired iPhone gets a 401. **Done on the Mac 30 Dec 2026.** |
 | 6 | Release, ready-made Shortcut links and portfolio page | A stranger can understand it from the README, install it from GitHub Releases and add both Shortcuts from the setup page. **Done 31 Dec 2026.** |
 | 7 | Reliable reconnecting and a switch for each device | A paired Mac and PC move to another network and sync again within 30 seconds without pairing. With three computers, turning one off leaves the other two syncing |
-| 8 | Website on GitHub Pages | A visitor sees what ClipLilt does, why it was needed and how it works, and can reach the downloads |
+| 8 | Website on GitHub Pages | A visitor sees what ClipLilt does, why it was needed and how it works, and can reach the downloads. **Done 1 Jan 2027.** |
 | 9 | New app design for Windows and Mac | One window holds devices, history and linking, with the two QR codes as clear steps. Checked on a real Mac and PC |
 | 10 | iPhone to Windows | Send and Receive work with a PC and no Mac |
 | 11 | Android app | Text moves both ways with Windows and Mac |
