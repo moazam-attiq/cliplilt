@@ -4,7 +4,7 @@ Updated 2 January 2027.
 
 ## Current milestone
 
-Milestone 10: iPhone to Windows. The plan was approved on 1 January 2027 and the code is done. A debug copy on the development Mac, made to behave like a PC, answered over the PC’s `.local` name: the certificate page opened, and a client that trusted the certificate got in. GitHub Actions built it for Windows, but on 2 January 2027 the installer kept loading on the real PC. The cause is not confirmed yet.
+Milestone 10: iPhone to Windows. The plan was approved on 1 January 2027 and the code is done. A debug copy on the development Mac, made to behave like a PC, answered over the PC’s `.local` name: the certificate page opened, and a client that trusted the certificate got in. GitHub Actions built it for Windows, but on 2 January 2027 the installer stayed on "Installing WebView2" on the real PC, which seems to be missing that Microsoft component. It ran hidden, so nobody could see whether it was still downloading. The installer now shows Microsoft's own window and writes `%TEMP%\ClipLilt-setup.log`.
 
 Still open from before, Milestone 9: the new app design. The design and plan were approved on 1 January 2027. The code is done. In a debug run on the development Mac, each screen opened and closed the setup port as it should. On 2 January 2027 it passed the test steps on real Macs. The PC is still to be tested.
 
@@ -49,6 +49,7 @@ Milestones 0 to 6 and 8 are done and version 0.1.0 is public.
 
 ## Decisions
 
+- The Windows installer downloads WebView2 when a PC lacks it. Including it would add about 127 MB to a 5 MB file.
 - Tauri is pinned to 2.x. The newest listing on crates.io is a 3.0 alpha, which we are not using.
 - `/ping` still answers 200 while paused. Pause is remembered after a restart since Milestone 5.
 - Copied URLs use the Mac's `.local` name. Shortcuts that contain an IP address still work until that address changes.

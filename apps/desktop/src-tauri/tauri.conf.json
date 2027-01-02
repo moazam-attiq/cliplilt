@@ -15,6 +15,10 @@
     "targets": ["dmg", "nsis"],
     "category": "Utility",
     "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
-    "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" }
+    "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": false },
+      "nsis": { "installerHooks": "setup-log.nsh" }
+    }
   }
 }

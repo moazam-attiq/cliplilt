@@ -28,6 +28,8 @@ You need 64-bit Windows 10 or newer.
 1. Run the `.exe` file. If Windows warns you, choose **More info**, then **Run anyway**.
 2. If Windows asks about network access, allow **private networks**.
 
+If setup stays on **Installing WebView2**, your PC is missing a free Microsoft component and is downloading it, which can take several minutes. If it never ends, close setup, install the x64 **Evergreen Standalone Installer** from [Microsoft's WebView2 page](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) and run ClipLilt's setup again.
+
 ClipLilt runs in the system tray, near the clock.
 
 On either system, tick **Start at Login** in the menu to open ClipLilt by itself.
