@@ -1,14 +1,14 @@
 # Progress
 
-Updated 1 January 2027.
+Updated 2 January 2027.
 
 ## Current milestone
 
-Milestone 10: iPhone to Windows. The plan was approved on 1 January 2027 and the code is done. A debug copy on the development Mac, made to behave like a PC, answered over the PC’s `.local` name: the certificate page opened, and a client that trusted the certificate got in. It has not been built on Windows or tried with a real PC and iPhone yet.
+Milestone 10: iPhone to Windows. The plan was approved on 1 January 2027 and the code is done. A debug copy on the development Mac, made to behave like a PC, answered over the PC’s `.local` name: the certificate page opened, and a client that trusted the certificate got in. GitHub Actions built it for Windows, but on 2 January 2027 the installer kept loading on the real PC. The cause is not confirmed yet.
 
-Still open from before, Milestone 9: the new app design. The design and plan were approved on 1 January 2027. The code is done. In a debug run on the development Mac, each screen opened and closed the setup port as it should. Nobody has used the new window on a real Mac or PC yet.
+Still open from before, Milestone 9: the new app design. The design and plan were approved on 1 January 2027. The code is done. In a debug run on the development Mac, each screen opened and closed the setup port as it should. On 2 January 2027 it passed the test steps on real Macs. The PC is still to be tested.
 
-Still open from before, Milestone 7: reliable reconnecting and a switch for each device. The plan was approved on 1 January 2027. The code is done and tested with simulated devices. It has not been tried on real devices or a real change of network: on 1 January 2027 those tests were put off, so `m7` is not tagged yet.
+Still open from before, Milestone 7: reliable reconnecting and a switch for each device. The plan was approved on 1 January 2027. The code is done and tested with simulated devices. On 2 January 2027 it passed the test steps between two Macs, and between a Mac and an iPhone. `m7` waits for the same test between a Mac and a PC.
 
 Milestones 0 to 6 and 8 are done and version 0.1.0 is public.
 
@@ -40,6 +40,7 @@ Milestones 0 to 6 and 8 are done and version 0.1.0 is public.
 
 ## Next
 
+0. Get the test version installed on the PC.
 1. Test Milestone 7 on a real Mac and PC: change networks, then turn devices off and on. Windows needs a build from GitHub Actions. Then tag `m7`.
 2. Try the new window on a real Mac and PC, in the same sitting as the Milestone 7 tests. Then tag `m9`.
 3. When the next version is released, add the switches, the Windows Firewall advice, the new menu names and iPhone to Windows to `README.md`, `shortcuts/README.md` and the website. All three still describe 0.1.0.
