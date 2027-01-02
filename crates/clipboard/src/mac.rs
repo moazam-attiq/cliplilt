@@ -1,6 +1,6 @@
 //! The Mac clipboard.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use cliplilt_core::{Clipboard, ClipboardError};
 use objc2::rc::autoreleasepool;
@@ -13,21 +13,25 @@ const CONCEALED: &str = "org.nspasteboard.ConcealedType";
 /// NSPasteboard is not documented as thread-safe, so calls take turns.
 static LOCK: Mutex<()> = Mutex::new(());
 
+fn turn() -> MutexGuard<'static, ()> {
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub struct SystemClipboard;
 
 impl Clipboard for SystemClipboard {
     fn read(&self) -> Result<Option<String>, ClipboardError> {
-        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = turn();
         autoreleasepool(|_| Ok(read(&NSPasteboard::generalPasteboard())))
     }
 
     fn write(&self, text: &str) -> Result<(), ClipboardError> {
-        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = turn();
         autoreleasepool(|_| write(&NSPasteboard::generalPasteboard(), text))
     }
 
     fn version(&self) -> i64 {
-        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = turn();
         autoreleasepool(|_| NSPasteboard::generalPasteboard().changeCount() as i64)
     }
 }
@@ -56,13 +60,15 @@ fn write(pasteboard: &NSPasteboard, text: &str) -> Result<(), ClipboardError> {
     if written { Ok(()) } else { Err(ClipboardError) }
 }
 
-/// These use private pasteboards, so the user's clipboard is never touched.
+/// These use private pasteboards, so the user's clipboard is never touched. They
+/// take turns like the app does: without that, one run on GitHub crashed.
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn text_survives_a_round_trip() {
+        let _turn = turn();
         let pasteboard = NSPasteboard::pasteboardWithUniqueName();
         for text in [
             "👋🏽 👨‍👩‍👧 emoji",
@@ -76,6 +82,7 @@ mod tests {
 
     #[test]
     fn no_text_reads_as_none() {
+        let _turn = turn();
         let pasteboard = NSPasteboard::pasteboardWithUniqueName();
         pasteboard.clearContents();
         assert_eq!(read(&pasteboard), None);
@@ -86,6 +93,7 @@ mod tests {
 
     #[test]
     fn concealed_clips_read_as_none() {
+        let _turn = turn();
         let pasteboard = NSPasteboard::pasteboardWithUniqueName();
         write(&pasteboard, "example password").unwrap();
         let concealed = NSString::from_str(CONCEALED);
